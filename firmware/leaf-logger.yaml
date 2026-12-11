@@ -84,6 +84,8 @@ logger:
 # No Wi-Fi credentials are compiled in. Set them once from the install page (Improv over USB)
 # or by joining the fallback hotspot and using the captive portal.
 wifi:
+  # The car is often out of range: never reboot just because Wi-Fi is gone (the default reboots after 15 min)
+  reboot_timeout: 0s
   ap:
     ssid: "Leaf-Logger-Setup"
     password: ${ap_password}
@@ -152,10 +154,15 @@ display:
       it.printf(312, 8, id(font_small), id(c_grey), TextAlign::TOP_RIGHT, "%s", "${fw_version}");
       int y = 36;
       const int dy = 22;
-      if (wifi::global_wifi_component->is_connected())
-        it.printf(8, y, id(font_small), id(c_ok), "Wi-Fi %s  %s", id(wifi_ssid).state.c_str(), id(wifi_ip).state.c_str());
-      else
-        it.print(8, y, id(font_small), id(c_warn), "Wi-Fi: not connected");
+      if (wifi::global_wifi_component->is_connected()) {
+        // signal: -67 dBm or better is solid, -75 still works, below that uploads start failing
+        int rssi = wifi::global_wifi_component->wifi_rssi();
+        Color wc = rssi >= -67 ? id(c_ok) : rssi >= -75 ? id(c_warn) : id(c_bad);
+        const char *ww = rssi >= -67 ? "good" : rssi >= -75 ? "fair" : "weak";
+        it.printf(8, y, id(font_small), wc, "Wi-Fi %d dBm %s  %s", rssi, ww, id(wifi_ssid).state.c_str());
+      } else {
+        it.print(8, y, id(font_small), id(c_bad), "Wi-Fi: not connected");
+      }
       y += dy;
       bool g5 = strcmp(leaf_power::grove_status, "on") == 0;
       it.printf(8, y, id(font_small), g5 ? id(c_ok) : id(c_bad), "Grove 5V: %s", leaf_power::grove_status);
