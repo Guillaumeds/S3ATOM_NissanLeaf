@@ -11,13 +11,25 @@
 | AtomS3 Lite ×3 | 170-C124 | One in the biltong box; two spare (possible Car-CAN node later) |
 | Grove hub (U006), Atom Port ABC base (A130) | 170-U006, 170-A130 | In the biltong box. The A130 fits the Atom only, not the CS3 |
 
-## CS3 ports
+## Wiring as built (no base)
+
+| Unit wire | Goes to | CS3 signal |
+|---|---|---|
+| CAN unit, all 4 | **Port A** (Grove plug) | yellow = G2 = CAN TX, white = G1 = CAN RX |
+| GPS red / black | Spliced onto the CAN unit's Grove cable red / black | 5 V / GND (Port A's 5 V = header pin 28 = `BUS_OUT`, same rail) |
+| GPS yellow + white | The **two holes of the middle column** of the 2 × 15 M5-Bus header (8th from either end): pins 15 (G18) and 16 (G17) | Either way round: the firmware listens on both pins first, takes the one carrying NMEA as RX and only then drives the other as TX |
+
+Why the middle column: pin n sits in column (n+1)/2, so pins 15 and 16 are column 8 of 15, the same from either
+end. Turning the board round only swaps 15 and 16. The drawings (docs pinmap, dimension drawing) show no pin-1
+mark on the part itself, and the owner has no meter, so the firmware resolves the swap instead.
+
+## CS3 ports (for reference)
 
 | Port | Where | Pins (yellow / white) | Use |
 |---|---|---|---|
-| A (red) | CS3 body | G2 / G1 (I2C SDA / SCL by default; any function can be routed there) | Bench: GPS for now |
-| B (black) | **DIN Base or M5GO Bottom3 only** | G9 / G8 | CAN: G9 = CAN TX → unit yellow (CAN_TX), G8 = CAN RX ← unit white (CAN_RX) |
-| C (blue) | **DIN Base or M5GO Bottom3 only** | G17 / G18 | GPS: G17 = UART TX → GPS yellow (its RX), G18 = UART RX ← GPS white (its TX) |
+| A (red) | CS3 body | G2 / G1 (I2C SDA / SCL by default; any function can be routed there) | CAN unit |
+| B (black) | **DIN Base or M5GO Bottom3 only** | G9 / G8 | Not used |
+| C (blue) | **DIN Base or M5GO Bottom3 only** | G17 / G18 | Same pins as the header's middle column (GPS) |
 
 GPS and CAN can't share one port, by WAGO or by Grove hub: each module drives its own signal wire, and two
 outputs on one ESP32 pin corrupt both. Only 5 V and GND could be shared. A hub only works for I2C units.
