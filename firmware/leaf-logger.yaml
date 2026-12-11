@@ -41,8 +41,9 @@ esphome:
     - leaf_can.h
     - leaf_status.h
   on_boot:
-    # After the I2C bus is up, before anything else: power for the CAN and GPS units.
-    - priority: 600
+    # After the I2C bus is up (1000), before the display starts (800): backlight, LCD reset, and the
+    # Grove 5 V for the CAN and GPS units.
+    - priority: 900
       then:
         - lambda: leaf_power::enable_grove_5v(id(bus_int));
     - priority: -100
@@ -91,6 +92,74 @@ i2c:
     scan: false
 
 improv_serial:
+
+# Screen: ILI9342C on SPI (SCK G36, MOSI G37, CS G3, D/C G35); reset and backlight via leaf_power.h.
+# 8-bit colour buffer (75 KB of internal RAM; PSRAM is left off).
+spi:
+  - id: spi_lcd
+    clk_pin: GPIO36
+    mosi_pin: GPIO37
+    interface: hardware
+
+font:
+  - file: "gfonts://Roboto"
+    id: font_small
+    size: 18
+  - file: "gfonts://Roboto@700"
+    id: font_big
+    size: 24
+
+color:
+  - id: c_ok
+    hex: "4ADE80"
+  - id: c_warn
+    hex: "FBBF24"
+  - id: c_bad
+    hex: "F87171"
+  - id: c_grey
+    hex: "A0A0A0"
+
+display:
+  - platform: ili9xxx
+    id: lcd
+    model: M5CORE
+    spi_id: spi_lcd
+    cs_pin: GPIO3
+    dc_pin: GPIO35
+    invert_colors: true
+    color_palette: 8BIT
+    data_rate: 40MHz
+    update_interval: 2s
+    lambda: |-
+      auto white = Color(255, 255, 255);
+      it.fill(Color(0, 0, 0));
+      it.print(8, 4, id(font_big), white, "Leaf Logger");
+      it.printf(312, 10, id(font_small), id(c_grey), TextAlign::TOP_RIGHT, "%s", "${fw_version}");
+      int y = 44;
+      const int dy = 26;
+      if (wifi::global_wifi_component->is_connected())
+        it.printf(8, y, id(font_small), id(c_ok), "Wi-Fi: %s  %s", id(wifi_ssid).state.c_str(), id(wifi_ip).state.c_str());
+      else
+        it.print(8, y, id(font_small), id(c_warn), "Wi-Fi: not connected");
+      y += dy;
+      bool g5 = strcmp(leaf_power::grove_status, "on") == 0;
+      it.printf(8, y, id(font_small), g5 ? id(c_ok) : id(c_bad), "Grove 5V: %s", leaf_power::grove_status);
+      y += dy;
+      it.printf(8, y, id(font_small), leaf_gps::has_fix() ? id(c_ok) : leaf_gps::found ? id(c_warn) : id(c_bad),
+                "GPS: %s", leaf_gps::status());
+      y += dy;
+      if (leaf_gps::has_fix())
+        it.printf(8, y, id(font_small), white, "%.5f, %.5f  %.0f km/h", leaf_gps::lat, leaf_gps::lon,
+                  std::isnan(leaf_gps::speed_kmh) ? 0.0f : leaf_gps::speed_kmh);
+      y += dy;
+      it.printf(8, y, id(font_small), leaf_can::active() ? id(c_ok) : id(c_warn), "CAN: %s, %.0f frames/s, %u IDs",
+                leaf_can::active() ? "receiving" : (leaf_can::frames ? "quiet" : "no frames yet"),
+                leaf_can::frames_per_s, (unsigned) leaf_can::ids_seen);
+      y += dy;
+      it.printf(8, y, id(font_small), white, "Cloud reports: %u sent, %u failed", (unsigned) leaf_status::posts_ok,
+                (unsigned) leaf_status::posts_fail);
+      y += dy;
+      it.printf(8, y, id(font_small), id(c_grey), "Up %u min", (unsigned) (millis() / 60000));
 
 # Status page on the home Wi-Fi: http://leaf-logger.local/
 web_server:
@@ -309,6 +378,8 @@ text_sensor:
       return {"no frames yet"};
   - platform: wifi_info
     ip_address:
+      id: wifi_ip
       name: IP address
     ssid:
+      id: wifi_ssid
       name: Wi-Fi network

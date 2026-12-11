@@ -1,4 +1,4 @@
-// CoreS3 SE power-up: switch on the 5 V that feeds the Grove port (Port A: CAN unit, and the GPS spliced
+// CoreS3 SE power-up: screen backlight and LCD reset, and switch on the 5 V that feeds the Grove port (Port A: CAN unit, and the GPS spliced
 // onto its cable) and the M5-Bus 5V pin. Nothing does this unless software does: M5Stack's own libraries
 // do it at startup, ESPHome doesn't, so without this the CAN and GPS units get no power.
 //
@@ -45,9 +45,15 @@ static const char *power_up_(esphome::i2c::I2CBus *bus) {
   if (!wr_(bus, AW, 0x11, 0x10)) return "AW9523 reg 0x11";          // P0 push-pull
   if (!wr_(bus, AW, 0x12, 0xFF)) return "AW9523 reg 0x12";          // P0 GPIO mode
   if (!wr_(bus, AW, 0x13, 0xFF)) return "AW9523 reg 0x13";          // P1 GPIO mode
-  if (!wr_(bus, AXP, 0x90, 0x3F)) return "AXP2101 reg 0x90";        // LDOs on except DLDO1 (backlight)
+  if (!wr_(bus, AXP, 0x99, 26)) return "AXP2101 reg 0x99";          // DLDO1 (backlight) 3.1 V (M5GFX setBrightness)
+  if (!wr_(bus, AXP, 0x90, 0xBF)) return "AXP2101 reg 0x90";        // LDOs on, DLDO1 (backlight) included
   if (!wr_(bus, AXP, 0x94, 28)) return "AXP2101 reg 0x94";          // ALDO3 3.3 V
   if (!wr_(bus, AXP, 0x95, 28)) return "AXP2101 reg 0x95";          // ALDO4 3.3 V (SD card)
+  // LCD reset pulse on AW9523 P1_1 (M5GFX rst_control), before the display driver starts
+  if (!bits_(bus, AW, 0x03, 0x02, false)) return "AW9523 LCD reset low";
+  esphome::delay(20);
+  if (!bits_(bus, AW, 0x03, 0x02, true)) return "AW9523 LCD reset high";
+  esphome::delay(120);
 
   // precharge_bus_out
   const uint8_t BUS_EN = 0x02;
