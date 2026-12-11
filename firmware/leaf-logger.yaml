@@ -214,11 +214,21 @@ interval:
                   Content-Type: application/json
                 body: !lambda |-
                   return leaf_status::json("${name}", "${fw_version}", wifi::global_wifi_component->wifi_rssi());
+                capture_response: true
                 on_response:
                   then:
                     - lambda: |-
-                        if (response->status_code == 200) leaf_status::posts_ok++;
-                        else leaf_status::posts_fail++;
+                        if (response->status_code != 200) { leaf_status::posts_fail++; return; }
+                        leaf_status::posts_ok++;
+                        // The site says a newer firmware is published: check now instead of within 5 min
+                        // (at most once every 4 minutes, so a failing update isn't retried every 30 s).
+                        static uint32_t last_kick = 0;
+                        if (body.find("\"update\":true") != std::string::npos &&
+                            (last_kick == 0 || millis() - last_kick > 240000)) {
+                          last_kick = millis();
+                          ESP_LOGW("update", "Site reports a newer firmware, checking now");
+                          id(check_update).execute();
+                        }
                 on_error:
                   then:
                     - lambda: leaf_status::posts_fail++;
