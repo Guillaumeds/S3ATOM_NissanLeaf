@@ -1,0 +1,146 @@
+# Leaf Logger: M5Stack CoreS3 SE (ESP32-S3, 16 MB flash) for the Nissan Leaf.
+#
+# Stage 1 (this file): Wi-Fi and firmware updates from the cloud only. It is the image that goes on
+# over USB once; everything after it arrives over Wi-Fi from ${api_base}/firmware/manifest.json
+# (GitHub Pages): checked 60 s after boot and every 5 minutes, installed by itself.
+# The CAN, GPS, SD and screen code comes in later updates.
+#
+# Partition table: written only by the USB install, never by a Wi-Fi update, so it is sized now
+# for what comes later (see docs/SETUP.md §5):
+#   app0 / app1 ... 3.75 MB each (firmware slots: one runs, the other receives the update)
+#   nvs ........... 448 KB  (Wi-Fi credentials, settings)
+#   logbuf ........ 7.94 MB (flash buffer for logs while there is no Wi-Fi or SD card)
+#   coredump ...... 64 KB   (last crash, readable over Wi-Fi)
+#
+# Build locally:  esphome -s fw_version 0.0.1 compile firmware/leaf-logger.yaml
+
+substitutions:
+  name: leaf-logger
+  fw_version: "0.0.0-dev"
+  api_base: "https://guillaumeds.github.io/S3ATOM_NissanLeaf"
+  # Fallback hotspot password; CI overrides it with the AP_PASSWORD repository secret if one is set.
+  # The repository is public, so this default is visible to anyone.
+  ap_password: "leaf-setup"
+
+esphome:
+  name: ${name}
+  friendly_name: Leaf Logger
+  project:
+    name: guillaumeds.leaf-logger
+    version: ${fw_version}
+  on_boot:
+    - priority: -100
+      then:
+        # Not straight away: an update installed within ~1 minute of boot that then resets is rolled
+        # back by the bootloader, so the running image must prove itself first.
+        - delay: 60s
+        - script.execute: check_update
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 16MB
+  # ESPHome sizes app0/app1 from what is left: (16 MB - 512 KB system - 8 MB below) / 2 = 3.75 MB each.
+  partitions:
+    - name: logbuf
+      type: data
+      subtype: littlefs
+      size: 0x7F0000
+    - name: coredump
+      type: data
+      subtype: coredump
+      size: 0x10000
+  framework:
+    type: esp-idf
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+  level: INFO
+
+# No Wi-Fi credentials are compiled in. Set them once from the install page (Improv over USB)
+# or by joining the fallback hotspot and using the captive portal.
+wifi:
+  ap:
+    ssid: "Leaf-Logger-Setup"
+    password: ${ap_password}
+
+captive_portal:
+
+improv_serial:
+
+# Status page on the home Wi-Fi: http://leaf-logger.local/
+web_server:
+  port: 80
+  version: 3
+
+http_request:
+  verify_ssl: true
+  timeout: 180s
+  # keep the task watchdog from rebooting during a slow transfer
+  watchdog_timeout: 200s
+
+ota:
+  - platform: http_request
+
+update:
+  - platform: http_request
+    id: fw_update
+    name: Firmware
+    source: ${api_base}/firmware/manifest.json
+    update_interval: 6h
+
+interval:
+  - interval: 5min
+    then:
+      - script.execute: check_update
+
+script:
+  - id: check_update
+    mode: single
+    then:
+      - if:
+          condition:
+            wifi.connected:
+          then:
+            - component.update: fw_update
+            - delay: 20s
+            - if:
+                condition:
+                  update.is_available: fw_update
+                then:
+                  - logger.log:
+                      level: WARN
+                      tag: update
+                      format: "Firmware update starting"
+                  - update.perform:
+                      id: fw_update
+
+button:
+  - platform: template
+    name: Check for firmware update now
+    on_press:
+      - script.execute: check_update
+  - platform: restart
+    name: Restart
+
+sensor:
+  - platform: wifi_signal
+    name: Wi-Fi signal
+    update_interval: 60s
+  - platform: uptime
+    name: Uptime
+    update_interval: 60s
+
+text_sensor:
+  - platform: version
+    name: ESPHome version
+    hide_timestamp: true
+  - platform: template
+    name: Firmware version
+    lambda: return {"${fw_version}"};
+    update_interval: never
+  - platform: wifi_info
+    ip_address:
+      name: IP address
+    ssid:
+      name: Wi-Fi network

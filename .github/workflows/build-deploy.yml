@@ -1,0 +1,108 @@
+name: Build & deploy
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ESPHOME_VERSION: "2026.9.1"
+  BASE_URL: "https://guillaumeds.github.io/S3ATOM_NissanLeaf"
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            firmware/.esphome
+          key: esphome-${{ env.ESPHOME_VERSION }}-${{ hashFiles('firmware/*.yaml', 'firmware/*.h') }}
+          restore-keys: esphome-${{ env.ESPHOME_VERSION }}-
+      # A push that doesn't touch the firmware republishes the firmware already live (same version), so the
+      # logger doesn't install a new build and restart for a docs or install-page change.
+      - name: Reuse the published firmware if its sources are unchanged
+        run: |
+          SRC=$(cat firmware/*.yaml $(ls firmware/*.h 2>/dev/null) tools/make_manifest.py | sha256sum | cut -c1-16)
+          SRC="$SRC-$ESPHOME_VERSION"
+          echo "SRC_HASH=$SRC" >> "$GITHUB_ENV"
+          mkdir -p dist/firmware
+          if [ "$(curl -sf "$BASE_URL/firmware/source.sha" || true)" = "$SRC" ] \
+             && curl -sf "$BASE_URL/firmware/manifest.json" -o dist/firmware/manifest.json \
+             && curl -sf "$BASE_URL/firmware/leaf-logger.ota.bin" -o dist/firmware/leaf-logger.ota.bin \
+             && curl -sf "$BASE_URL/firmware/leaf-logger.factory.bin" -o dist/firmware/leaf-logger.factory.bin; then
+            echo "$SRC" > dist/firmware/source.sha
+            V=$(python3 -c 'import json;print(json.load(open("dist/firmware/manifest.json"))["version"])')
+            echo "FW_VERSION=$V" >> "$GITHUB_ENV"
+            echo "REUSE=1" >> "$GITHUB_ENV"
+            echo "::notice::Firmware sources unchanged: republishing $V"
+          else
+            rm -rf dist/firmware/*
+            echo "FW_VERSION=$(date -u +%Y.%m.%d).${{ github.run_number }}" >> "$GITHUB_ENV"
+          fi
+      - name: Install ESPHome
+        if: env.REUSE != '1'
+        run: pip install "esphome==${ESPHOME_VERSION}"
+      - name: Compile
+        if: env.REUSE != '1'
+        env:
+          AP_PASSWORD: ${{ secrets.AP_PASSWORD }}
+        run: |
+          args=(-s fw_version "$FW_VERSION" -s api_base "$BASE_URL")
+          if [ -n "$AP_PASSWORD" ]; then args+=(-s ap_password "$AP_PASSWORD"); fi
+          set -o pipefail
+          if ! esphome "${args[@]}" compile firmware/leaf-logger.yaml 2>&1 | tee /tmp/build.log; then
+            # Surface the error as an annotation (readable without signing in to the logs).
+            tail -60 /tmp/build.log | sed 's/%/%25/g' | tr '\n' '\r' | sed 's/\r/%0A/g' | sed 's/^/::error title=ESPHome::/'
+            echo
+            exit 1
+          fi
+      - name: Show partition table
+        if: env.REUSE != '1'
+        run: cat "$(find firmware/.esphome/build -name partitions.csv | head -1)"
+      - name: Package firmware + manifest
+        if: env.REUSE != '1'
+        run: |
+          python3 tools/make_manifest.py firmware/.esphome/build dist/firmware "$FW_VERSION" "$BASE_URL"
+          echo "$SRC_HASH" > dist/firmware/source.sha
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leaf-logger-firmware-${{ env.FW_VERSION }}
+          path: dist/firmware
+          if-no-files-found: error
+
+  # Publishes the install page and firmware to the gh-pages branch; GitHub Pages serves that branch.
+  # One-time: repo Settings -> Pages -> Source: "Deploy from a branch", branch gh-pages, folder / (root).
+  deploy:
+    needs: firmware
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: leaf-logger-firmware-*
+          path: site/firmware
+          merge-multiple: true
+      - name: Push site to gh-pages
+        run: |
+          cd site
+          touch .nojekyll
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Publish ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
