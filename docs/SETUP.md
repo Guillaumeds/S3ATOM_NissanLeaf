@@ -68,6 +68,17 @@ On the home Wi-Fi: <http://leaf-logger.local/> (Android often can't resolve `.lo
 from the router's device list). It shows the firmware version, Wi-Fi network and signal, uptime, and buttons
 for *Check for firmware update now* and *Restart*.
 
+Since Stage 2 (firmware 2026.12.11.10) it also shows:
+
+- **GPS**: status, latitude/longitude, altitude, speed, course, satellites, HDOP, UTC time, sentence count.
+  At boot the firmware listens on G18 then G17 (M5-Bus pins 15/16), 115200 then 9600 baud, 3 s each, and drives
+  the other pin as TX only after valid NMEA arrives. *GPS status* names the pin it found; "looking for the GPS"
+  that never ends means no data on either pin (wiring or GPS power).
+- **CAN** (Car-CAN, 500 kbit/s, listen-only: never transmits or acknowledges): status, frames/s, total frames,
+  distinct IDs seen, and *Motor speed (0x176)* / *Motor power (0x260)*, both decoded from the AZE0 database and
+  unverified on the 2010 ZE0 until checked against a drive. "No frames yet" is expected while the OBD cable is
+  not plugged into a car that is on.
+
 ## 5. Flash layout (fixed by the first install)
 
 The partition table is written only by the USB install; Wi-Fi updates can't change it. It is sized for the
