@@ -18,8 +18,8 @@
 | CAN unit, all 4 | **Port A** (Grove plug) | yellow = G2 = CAN TX, white = G1 = CAN RX |
 | GPS red / black | Spliced onto the CAN unit's Grove cable red / black | 5 V / GND (Port A's 5 V = header pin 28 = `BUS_OUT`, same rail) |
 | GPS yellow + white | The **two holes of the middle column** of the 2 × 15 M5-Bus header (8th from either end): pins 15 (G18) and 16 (G17) | Either way round: the firmware listens on both pins first, takes the one carrying NMEA as RX and only then drives the other as TX |
-
 | OBD cable (CAB-10087, DB9 end cut off) | CAN unit screw terminal: **orange → H, green → L, brown → G** | See the cable table below |
+
 
 ### OBD cable as found (11 Dec 2026, continuity-tested)
 
