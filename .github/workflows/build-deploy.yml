@@ -140,7 +140,7 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         with:
           node-version: 22
-      - name: Create D1 database if missing
+      - name: Create D1 database and R2 bucket if missing
         if: steps.gate.outputs.go == 'true'
         working-directory: worker
         run: |
@@ -150,6 +150,7 @@ jobs:
           if [ -z "$ID" ]; then $W d1 create leaf-logger; ID=$(find_id); fi
           [ -n "$ID" ] || { echo "::error::Could not find or create the D1 database"; exit 1; }
           sed -i "s/__D1_ID__/$ID/" wrangler.toml
+          $W r2 bucket list | grep -q 'leaf-logs' || $W r2 bucket create leaf-logs
       - name: Apply D1 migrations
         if: steps.gate.outputs.go == 'true'
         working-directory: worker

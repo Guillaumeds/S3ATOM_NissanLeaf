@@ -5,10 +5,11 @@
 # boot and every 5 minutes, installed by itself. Every update must keep that working.
 #
 # Boot: switches on the Grove/M-Bus 5 V (firmware/leaf_power.h), which feeds the CAN and GPS units.
-# Stage 2: GPS (firmware/leaf_gps.h) and Car-CAN listen-only (firmware/leaf_can.h), shown on the
-# status page. SD logging, cloud upload and the screen come later.
+# GPS (firmware/leaf_gps.h) and Car-CAN listen-only, logged to the microSD card and uploaded to
+# leaf.briefbudget.com when there is Wi-Fi (firmware/leaf_log.h, file format firmware/leaf_logfmt.h).
 #   Port A (G2/G1) ............ Unit CAN U085: G2 = CAN TX (into the unit), G1 = CAN RX
 #   M5-Bus pins 15/16 (G18/G17)  Unit GPS: its TX/RX, the order found at run time
+#   microSD ................... on the screen's SPI bus: CS G4, MISO G35 (= screen D/C, shared under a lock)
 #
 # Partition table: written only by the USB install, never by a Wi-Fi update, so it is sized now
 # for what comes later (see docs/SETUP.md §5):
@@ -25,6 +26,8 @@ substitutions:
   api_base: "https://guillaumeds.github.io/S3ATOM_NissanLeaf"
   # Cloud status site (worker/): the logger posts a status report every 30 s while on Wi-Fi.
   status_url: "https://leaf.briefbudget.com/api/ingest"
+  # Drive-log files from the SD card go here (leaf_log.h); the card copy is deleted once the site confirms.
+  log_url: "https://leaf.briefbudget.com/api/log"
   # Fallback hotspot password; CI overrides it with the AP_PASSWORD repository secret if one is set.
   # The repository is public, so this default is visible to anyone.
   ap_password: "leaf-setup"
@@ -40,6 +43,8 @@ esphome:
     - leaf_gps.h
     - leaf_can.h
     - leaf_carlog.h
+    - leaf_logfmt.h
+    - leaf_log.h
     - leaf_status.h
   on_boot:
     # After the I2C bus is up (1000), before the display starts (800): backlight, LCD reset, and the
@@ -56,6 +61,11 @@ esphome:
       then:
         - delay: 10s
         - lambda: leaf_power::enable_grove_5v(id(bus_int));
+    # Logging tasks (CAN, SD card, upload) once every component is set up: the screen must have set up
+    # its D/C pin (G35, shared with the card) before the card is touched.
+    - priority: -50
+      then:
+        - lambda: leaf_log::setup("${log_url}", "${name}");
     - priority: -100
       then:
         # Not straight away: an update installed within ~1 minute of boot that then resets is rolled
@@ -79,6 +89,24 @@ esp32:
       size: 0x10000
   framework:
     type: esp-idf
+    advanced:
+      # SD card (FAT over SPI) and the CAN controller driver, left out of ESPHome builds by default
+      include_builtin_idf_components:
+        - driver
+        - esp_driver_twai
+        - fatfs
+        - sdmmc
+        - esp_driver_sdspi
+        - esp_driver_sdmmc
+        - wear_levelling
+      disable_fatfs: false
+      disable_vfs_support_dir: false
+
+# 8 MB quad PSRAM (CoreS3 SE): the 1 MB log buffer lives here. If it were ever missing the firmware still
+# runs, with a 32 KB buffer in internal RAM.
+psram:
+  mode: quad
+  speed: 80MHz
 
 logger:
   hardware_uart: USB_SERIAL_JTAG
@@ -112,7 +140,7 @@ i2c:
 improv_serial:
 
 # Screen: ILI9342C on SPI (SCK G36, MOSI G37, CS G3, D/C G35); reset and backlight via leaf_power.h.
-# No PSRAM: mipi_spi then draws through a small partial buffer.
+# The SD card is on the same bus (SPI2), added by leaf_log.h.
 spi:
   - id: spi_lcd
     clk_pin: GPIO36
@@ -154,7 +182,8 @@ display:
     reset_pin: GPIO10
     invert_colors: true
     data_rate: 40MHz
-    update_interval: 250ms
+    # drawn from the 250 ms interval below, only while the SD card isn't using the bus
+    update_interval: never
     lambda: |-
       auto white = Color(255, 255, 255);
       auto black = Color(0, 0, 0);
@@ -173,8 +202,12 @@ display:
         it.print(8, y, id(font_small), id(c_bad), "Wi-Fi: not connected");
       }
       y += dy;
-      bool g5 = strcmp(leaf_power::grove_status, "on") == 0;
-      it.printf(8, y, id(font_small), g5 ? id(c_ok) : id(c_bad), "Grove 5V: %s", leaf_power::grove_status);
+      {
+        // SD card and cloud sync: files waiting, upload progress, or synced
+        char sd[64];
+        int c = leaf_log::screen_line(sd, sizeof(sd));
+        it.print(8, y, id(font_small), c == 1 ? id(c_ok) : c == 2 ? id(c_warn) : c == 3 ? id(c_bad) : id(c_grey), sd);
+      }
       y += dy;
       if (leaf_can::frames == 0 && leaf_carlog::have_last_)
         it.printf(8, y, id(font_small), id(c_warn), "CAN: none now; car session saved (%u IDs)",
@@ -184,8 +217,11 @@ display:
                   leaf_can::active() ? "receiving" : (leaf_can::frames ? "quiet" : "no frames yet"),
                   leaf_can::frames_per_s, (unsigned) leaf_can::ids_seen);
       y += dy;
-      it.printf(8, y, id(font_small), id(c_grey), "Cloud: %u sent, %u failed", (unsigned) leaf_status::posts_ok,
-                (unsigned) leaf_status::posts_fail);
+      if (strcmp(leaf_power::grove_status, "on") != 0)
+        it.printf(8, y, id(font_small), id(c_bad), "Grove 5V: %s (CAN and GPS unpowered)", leaf_power::grove_status);
+      else
+        it.printf(8, y, id(font_small), id(c_grey), "Cloud: %u sent, %u failed", (unsigned) leaf_status::posts_ok,
+                  (unsigned) leaf_status::posts_fail);
 
       // ---- GPS signal panel: colour band, numbers, one bar per satellite (strongest first)
       int r = leaf_gps::signal_rating();
@@ -260,12 +296,53 @@ interval:
   - interval: 50ms
     then:
       - lambda: leaf_gps::poll();
+  # CAN frames from the logging task, for the screen and the status page
+  - interval: 20ms
+    then:
+      - lambda: |-
+          leaf_log::drain([](uint32_t can_id, const uint8_t *d, uint8_t n, uint32_t ms) {
+            leaf_can::on_frame(can_id, d, n);
+            leaf_carlog::on_frame(can_id, d, n);
+          });
+          leaf_can::frames = leaf_log::can_frames;
+          leaf_can::last_frame_ms = leaf_log::can_last_ms;
+  - interval: 250ms
+    then:
+      - lambda: |-
+          if (leaf_log::screen_try()) {
+            id(lcd).update();
+            leaf_log::screen_done();
+          }
   - interval: 1s
     then:
       - lambda: |-
           leaf_can::tick();
           leaf_carlog::tick();
           leaf_gps::update_signal();
+          leaf_log::wifi_up = wifi::global_wifi_component->is_connected();
+          // wall clock for the log: GPS time, else the internet clock
+          uint32_t now = millis();
+          if (leaf_gps::rmc_unix != 0 && now - leaf_gps::rmc_ms < 3000) {
+            leaf_log::set_clock(leaf_gps::rmc_unix, leaf_gps::rmc_ms);
+          } else {
+            auto t = id(sntp_time).now();
+            if (t.is_valid()) leaf_log::set_clock(t.timestamp, now);
+          }
+          // GPS once a second into the log (only written while CAN frames are coming in)
+          if (leaf_gps::found) {
+            leaf_logfmt::Gps g{};
+            bool fix = leaf_gps::has_fix();
+            g.lat_e7 = fix ? (int32_t) lround(leaf_gps::lat * 1e7) : 0;
+            g.lon_e7 = fix ? (int32_t) lround(leaf_gps::lon * 1e7) : 0;
+            g.alt_cm = fix && !std::isnan(leaf_gps::alt_m) ? (int32_t) lround(leaf_gps::alt_m * 100) : 0;
+            g.speed_cms = fix && !std::isnan(leaf_gps::speed_kmh) ? (uint16_t) lround(leaf_gps::speed_kmh / 0.036) : 0;
+            g.course_cdeg = fix && !std::isnan(leaf_gps::course_deg) ? (uint16_t) lround(leaf_gps::course_deg * 100) : 0;
+            g.sats = (uint8_t) leaf_gps::sats;
+            g.fix = fix ? (uint8_t) (leaf_gps::fix_quality ? leaf_gps::fix_quality : 1) : 0;
+            g.hdop_d = std::isnan(leaf_gps::hdop) || leaf_gps::hdop > 25 ? 255 : (uint8_t) lround(leaf_gps::hdop * 10);
+            g.snr = std::isnan(leaf_gps::snr_best4) ? 0 : (uint8_t) lround(leaf_gps::snr_best4);
+            leaf_log::post_gps(g);
+          }
   - interval: 30s
     then:
       - if:
@@ -297,24 +374,14 @@ interval:
                   then:
                     - lambda: leaf_status::posts_fail++;
 
-# Leaf Car-CAN via the OBD port (CAB-10087: OBD 6/14), 500 kbit/s. Listen-only: never transmits,
-# never acknowledges. Battery polling through the gateway (needs NORMAL mode) comes later.
-canbus:
-  - platform: esp32_can
-    id: car_can
-    tx_pin: GPIO2
-    rx_pin: GPIO1
-    can_id: 0  # required by ESPHome; unused while listen-only
-    bit_rate: 500KBPS
-    mode: LISTENONLY
-    rx_queue_len: 256
-    on_frame:
-      - can_id: 0
-        can_id_mask: 0  # every standard-ID frame
-        then:
-          - lambda: |-
-              leaf_can::on_frame(can_id, x);
-              leaf_carlog::on_frame(can_id, x);
+# Leaf Car-CAN via the OBD port (CAB-10087: OBD 6/14), 500 kbit/s, listen-only (never transmits, never
+# acknowledges): read by leaf_log.h's own task, not ESPHome's canbus component, so a slow screen or upload
+# never makes the receive queue overflow. Battery polling through the gateway (needs NORMAL mode) comes later.
+
+# Internet time, for the log's clock when the GPS has no fix yet
+time:
+  - platform: sntp
+    id: sntp_time
 
 script:
   - id: check_update

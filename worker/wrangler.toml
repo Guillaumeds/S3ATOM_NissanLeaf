@@ -25,3 +25,8 @@ crons = ["17 2 * * *"]
 
 [observability]
 enabled = true
+
+# Drive-log files from the SD card (created by the deploy workflow on the first run)
+[[r2_buckets]]
+binding = "LOGS"
+bucket_name = "leaf-logs"

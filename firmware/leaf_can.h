@@ -8,7 +8,6 @@
 #pragma once
 #include <bitset>
 #include <cmath>
-#include <vector>
 #include "esphome/core/hal.h"
 
 namespace leaf_can {
@@ -20,12 +19,12 @@ static float motor_rpm = NAN, motor_kw = NAN;
 static uint32_t rate_frames = 0, rate_ms = 0;
 static float frames_per_s = 0;
 
-static void on_frame(uint32_t id, const std::vector<uint8_t> &x) {
-  frames++;
-  last_frame_ms = esphome::millis();
+// frames and last_frame_ms are set by the caller from the CAN task's own counters (leaf_log.h), which
+// count every frame even if this copy for the screen drops some
+static void on_frame(uint32_t id, const uint8_t *x, uint8_t n) {
   if (id < 2048 && !seen_std.test(id)) { seen_std.set(id); ids_seen++; }
-  if (id == 0x176 && x.size() >= 4) motor_rpm = (float) ((x[2] << 8) | x[3]);
-  if (id == 0x260 && x.size() >= 4) motor_kw = ((x[2] << 4) | (x[3] >> 4)) * 0.05f - 100.0f;
+  if (id == 0x176 && n >= 4) motor_rpm = (float) ((x[2] << 8) | x[3]);
+  if (id == 0x260 && n >= 4) motor_kw = ((x[2] << 4) | (x[3] >> 4)) * 0.05f - 100.0f;
 }
 
 // once a second

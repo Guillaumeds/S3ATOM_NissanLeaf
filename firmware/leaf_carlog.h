@@ -1,7 +1,7 @@
 // Remembers the last car session in flash, so it survives unplugging: once a minute while CAN frames are
 // coming in, a snapshot (every ID seen with its frame count and latest 8 data bytes, total frames, peak
 // rate, GPS time) is saved. After the next start, wherever that is, the status report carries it as
-// "last_car" until a new car session replaces it. A stand-in until logging to the SD card exists.
+// "last_car" until a new car session replaces it. The full record of every frame is the SD card log (leaf_log.h).
 #pragma once
 #include <cstdio>
 #include <cstring>
@@ -44,8 +44,8 @@ static void setup() {
   live_.magic = MAGIC;
 }
 
-// from the CAN on_frame trigger, after leaf_can::on_frame
-static void on_frame(uint32_t id, const std::vector<uint8_t> &x) {
+// for every frame, after leaf_can::on_frame
+static void on_frame(uint32_t id, const uint8_t *x, uint8_t n) {
   if (first_ms_ == 0) first_ms_ = esphome::millis();
   live_.frames++;
   if (id >= 2048) return;
@@ -58,9 +58,9 @@ static void on_frame(uint32_t id, const std::vector<uint8_t> &x) {
   }
   s--;
   live_.cnt[s]++;
-  uint8_t l = x.size() < 8 ? x.size() : 8;
+  uint8_t l = n < 8 ? n : 8;
   live_.len[s] = l;
-  memcpy(live_.data[s], x.data(), l);
+  memcpy(live_.data[s], x, l);
 }
 
 // once a second

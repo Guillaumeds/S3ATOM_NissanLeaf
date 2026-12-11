@@ -8,6 +8,7 @@
 #include "esp_system.h"
 #include "leaf_can.h"
 #include "leaf_carlog.h"
+#include "leaf_log.h"
 #include "leaf_gps.h"
 
 namespace leaf_status {
@@ -63,6 +64,7 @@ static std::string json(const char *device, const char *fw, float rssi, bool w22
   num_(s, "rssi", rssi, 0);
   str_(s, "net", ssid);  // "extender" or "home" (not the network name: the status page is public)
   num_(s, "heap", heap_caps_get_free_size(MALLOC_CAP_INTERNAL), 0);
+  num_(s, "psram_free", heap_caps_get_free_size(MALLOC_CAP_SPIRAM), 0);
   str_(s, "reset", reset_reason_());
   num_(s, "posts_ok", posts_ok, 0);
   num_(s, "posts_fail", posts_fail, 0);
@@ -121,6 +123,7 @@ static std::string json(const char *device, const char *fw, float rssi, bool w22
   end_(s, ']');
   end_(s, '}');
   leaf_carlog::json(s);
+  leaf_log::json(s);
   end_(s, '}');
   s.pop_back();  // trailing comma after the outer object
   return s;

@@ -3,12 +3,18 @@
 //                      would be too; the endpoint only stores small JSON reports and drops anything else.
 //   GET  /api/live     latest report + its age
 //   GET  /api/status   reports, newest first: ?since=<unix s>&limit=<1..2000>
+//   POST /api/log      one drive-log file from the SD card (?device=&seq=&size=, body = the file, <= 8 MB):
+//                      stored in R2 (leaf-logs) and indexed in D1 (logs). The logger deletes its copy only
+//                      after the reply {"ok":true,...,"size":<size>}. Same file again = same key, no duplicate.
+//   GET  /api/logs     the index, newest first: ?since=<unix s>&limit=<1..5000>
+//   GET  /api/logs/<id>  that file (binary; decode with tools/leaflog.py)
 // Reports older than RETAIN_DAYS are deleted by the daily cron.
 // The ingest reply carries "update": true when the published firmware (GitHub Pages manifest) differs from
 // the version in the report; the logger then checks for the update at once instead of within 5 minutes.
 
 const RETAIN_DAYS = 90;
 const MAX_BODY = 16384;
+const MAX_LOG = 8 * 1024 * 1024;
 const MANIFEST_URL = 'https://guillaumeds.github.io/S3ATOM_NissanLeaf/firmware/manifest.json';
 
 let manifestCache = { at: 0, version: null };
@@ -43,6 +49,25 @@ export function parseReport(body) {
   return r;
 }
 
+// Checks an uploaded log file and reads its header (format: firmware/leaf_logfmt.h)
+export function parseLogUpload(params, buf) {
+  const device = params.get('device') || '';
+  if (!/^[a-z0-9-]{1,32}$/.test(device)) throw new Error('bad device');
+  const seq = Number(params.get('seq'));
+  const size = Number(params.get('size'));
+  if (!Number.isInteger(seq) || seq < 1 || seq > 0xFFFFFFFF) throw new Error('bad seq');
+  if (!Number.isInteger(size) || size < 32 || size > MAX_LOG) throw new Error('bad size');
+  if (buf.byteLength !== size) throw new Error(`got ${buf.byteLength} bytes, expected ${size}`);
+  const b = new Uint8Array(buf);
+  if (new TextDecoder().decode(b.subarray(0, 8)) !== 'LEAFLOG1') throw new Error('not a log file');
+  const v = new DataView(buf);
+  const file_id = v.getUint32(8, true), start_ms = v.getUint32(12, true);
+  const start_unix = v.getUint32(16, true) || null, boot_id = v.getUint32(20, true);
+  const hex = file_id.toString(16).padStart(8, '0');
+  const key = `${device}/${String(seq).padStart(7, '0')}-${hex}.bin`;
+  return { device, seq, size, file_id, boot_id, start_ms, start_unix, key };
+}
+
 const row = (x) => x && { id: x.id, ts: x.ts, age_s: now() - x.ts, device: x.device, fw: x.fw, ...JSON.parse(x.data) };
 
 async function api(req, env, url) {
@@ -64,6 +89,45 @@ async function api(req, env, url) {
     const limit = Math.min(2000, Math.max(1, Number(url.searchParams.get('limit') || 200) || 200));
     const { results } = await env.DB.prepare('SELECT * FROM status WHERE ts >= ? ORDER BY id DESC LIMIT ?').bind(since, limit).all();
     return json(results.map(row));
+  }
+  if (p === '/api/log' && req.method === 'POST') {
+    const len = Number(req.headers.get('content-length') || 0);
+    if (len > MAX_LOG) return bad('too large', 413);
+    let f, buf;
+    try {
+      buf = await req.arrayBuffer();
+      f = parseLogUpload(url.searchParams, buf);
+    } catch (e) { return bad(String(e.message || e)); }
+    // stored first, indexed second: a retry after a failure in between just writes both again
+    await env.LOGS.put(f.key, buf, { httpMetadata: { contentType: 'application/octet-stream' } });
+    await env.DB.prepare(
+      `INSERT INTO logs (ts, device, seq, file_id, boot_id, start_ms, start_unix, size, r2_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (r2_key) DO UPDATE SET ts = excluded.ts, size = excluded.size`)
+      .bind(now(), f.device, f.seq, f.file_id, f.boot_id, f.start_ms, f.start_unix, f.size, f.key).run();
+    return json({ ok: true, key: f.key, size: f.size });
+  }
+  if (p === '/api/logs' && req.method === 'GET') {
+    const since = Number(url.searchParams.get('since') || 0) || 0;
+    const limit = Math.min(5000, Math.max(1, Number(url.searchParams.get('limit') || 500) || 500));
+    const { results } = await env.DB.prepare(
+      'SELECT * FROM logs WHERE COALESCE(start_unix, ts) >= ? ORDER BY id DESC LIMIT ?').bind(since, limit).all();
+    const total = await env.DB.prepare('SELECT COUNT(*) AS files, COALESCE(SUM(size), 0) AS bytes FROM logs').first();
+    return json({ total, files: results });
+  }
+  const m = p.match(/^\/api\/logs\/(\d+)$/);
+  if (m && req.method === 'GET') {
+    const x = await env.DB.prepare('SELECT * FROM logs WHERE id = ?').bind(Number(m[1])).first();
+    if (!x) return bad('no such file', 404);
+    const obj = await env.LOGS.get(x.r2_key);
+    if (!obj) return bad('file missing from storage', 404);
+    return new Response(obj.body, {
+      headers: {
+        'content-type': 'application/octet-stream',
+        'content-disposition': `attachment; filename="${x.device}-${String(x.seq).padStart(7, '0')}.bin"`,
+        'access-control-allow-origin': '*',
+      },
+    });
   }
   return bad('not found', 404);
 }

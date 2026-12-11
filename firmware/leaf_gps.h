@@ -28,6 +28,7 @@ static float lat = NAN, lon = NAN, alt_m = NAN, speed_kmh = NAN, course_deg = NA
 static int sats = 0, fix_quality = 0;        // GGA fix quality: 0 none, 1 GPS, 2 DGPS, ...
 static uint32_t last_fix_ms = 0, sentences = 0, bad_checksums = 0;
 static char utc_text[24] = "";               // "2026-12-11 12:34:56" from RMC
+static uint32_t rmc_unix = 0, rmc_ms = 0;    // the same as UTC seconds, and millis() when it came in
 
 // ---- signal strength, from GSV (satellites in view): one entry per constellation + satellite number,
 // keeping the strongest signal (the AT6668 is dual-band, so a satellite can be listed once per band).
@@ -147,8 +148,23 @@ static void parse_(char *s) {
       last_fix_ms = esphome::millis();
     }
     if (strlen(f[1]) >= 6 && strlen(f[9]) == 6)
+    {
       snprintf(utc_text, sizeof(utc_text), "20%.2s-%.2s-%.2s %.2s:%.2s:%.2s", f[9] + 4, f[9] + 2, f[9], f[1],
                f[1] + 2, f[1] + 4);
+      auto two = [](const char *p) { return (p[0] - '0') * 10 + (p[1] - '0'); };
+      int y = 2000 + two(f[9] + 4), mo = two(f[9] + 2), d = two(f[9]);
+      int hh = two(f[1]), mi = two(f[1] + 2), ss = two(f[1] + 4);
+      // days since 1970-01-01 (H. Hinnant's days_from_civil); the GPS sends 0 or junk before it knows the date
+      if (y >= 2024 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && hh < 24 && mi < 60 && ss < 61) {
+        int yy = y - (mo <= 2);
+        int era = yy / 400, yoe = yy - era * 400;
+        int doy = (153 * (mo + (mo > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+        int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        long days = (long) era * 146097 + doe - 719468;
+        rmc_unix = (uint32_t) (days * 86400L + hh * 3600 + mi * 60 + ss);
+        rmc_ms = esphome::millis();
+      }
+    }
   }
 }
 
