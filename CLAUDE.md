@@ -14,4 +14,4 @@
 - Every update must keep Wi-Fi, `ota: http_request`, the `update:` entity and the 5-minute `check_update`
   working, or the device can only be recovered over USB.
 - Same pattern as the biltong box (repo `Guillaumeds/AtomS3_BiltongBox`) and the oil monitor.
-- Setup and first install: `docs/SETUP.md`.
+- Setup and first install: `docs/SETUP.md`. Parts, ports, Grove power: `docs/hardware.md`.

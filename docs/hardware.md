@@ -1,0 +1,46 @@
+# Hardware
+
+## Parts on hand (Mouser orders Oct/Nov 2026)
+
+| Part | Mouser | Role here |
+|---|---|---|
+| M5Stack **CoreS3 SE** ("CS3") | 170-K128-SE | Controller: ESP32-S3, 16 MB flash, 8 MB quad PSRAM, microSD, RTC, 2" touch screen. **No battery, no base: only Port A** |
+| **Unit GPS SMA** (AT6668, ATGM336H module) + 1 m active antenna | 170-U190 | GPS, UART 115200 8N1, NMEA 0183 4.1, up to 10 Hz, 5 V / 41 mA |
+| **Unit CAN**, isolated (CA-IS3050G) | 170-U085 | CAN transceiver, 5 V from Grove only, CAN_H/CAN_L on an HT3.96-4P plug; loose 120 Ω resistor (leave it off: the car's bus is already terminated) |
+| SparkFun **OBD-II to DB9** cable | 474-CAB-10087 | Only wires OBD pins 4, 5, 6, 14, 16 → **Car-CAN only (6/14), not EV-CAN (12/13)** |
+| AtomS3 Lite ×3 | 170-C124 | One in the biltong box; two spare (possible Car-CAN node later) |
+| Grove hub (U006), Atom Port ABC base (A130) | 170-U006, 170-A130 | In the biltong box. The A130 fits the Atom only, not the CS3 |
+
+## CS3 ports
+
+| Port | Where | Pins (yellow / white) | Use |
+|---|---|---|---|
+| A (red) | CS3 body | G2 / G1 (I2C SDA / SCL by default; any function can be routed there) | Bench: GPS for now |
+| B (black) | **DIN Base or M5GO Bottom3 only** | G9 / G8 | CAN: G9 = CAN TX → unit yellow (CAN_TX), G8 = CAN RX ← unit white (CAN_RX) |
+| C (blue) | **DIN Base or M5GO Bottom3 only** | G17 / G18 | GPS: G17 = UART TX → GPS yellow (its RX), G18 = UART RX ← GPS white (its TX) |
+
+GPS and CAN can't share one port, by WAGO or by Grove hub: each module drives its own signal wire, and two
+outputs on one ESP32 pin corrupt both. Only 5 V and GND could be shared. A hub only works for I2C units.
+
+## Grove 5 V on the CS3 (schematic sheet 6)
+
+- **`BUS_OUT_EN` = 0 (AW9523 at I2C 0x58, internal bus G12/G11):** the Grove 5 V rail (`BUS_OUT`) is joined
+  to the USB/PMU 5 V rail through U19. On USB, the Grove ports get 5 V (680 mA max). The DIN Base feeds the
+  CS3 the same way, from 12 V. **Firmware keeps this at 0.**
+- **`BUS_OUT_EN` = 1:** the Grove ports are fed from the battery boost converter instead (U14). The SE has no
+  battery, so this would cut power to the Grove ports.
+- **`USB_OTG_EN` = 1:** feeds 5 V out of the USB-C port (USB host mode) and disconnects USB power in. Keep it 0.
+
+## Base needed for the car
+
+**M5Stack Base DIN (M132):** 9–24 V DC input (5.5 × 2.1 mm barrel, centre positive) with an SY8303 buck,
+500 mAh battery, power switch, Port B and Port C. Takes 12 V from OBD pin 16 (permanent) or pin 8 (ignition).
+The M5GO Bottom3 also adds Ports B/C but has no 12 V input.
+
+## Datasheets and schematics
+
+- CS3 SE: [docs page](https://docs.m5stack.com/en/core/CoreS3-SE), [schematic](https://m5stack-doc.oss-cn-shenzhen.aliyuncs.com/498/Sch_M5_CoreS3_SE_v1.0.pdf)
+- Unit CAN (U085): [docs page](https://docs.m5stack.com/en/unit/can), [schematic](https://m5stack-doc.oss-cn-shenzhen.aliyuncs.com/586/SCH_UNIT_ISOCAN_v1.1.pdf), [CA-IS3050G](https://m5stack.oss-cn-shenzhen.aliyuncs.com/resource/docs/datasheet/unit/CA-IS3050G.pdf)
+- Unit GPS SMA (U190): [docs page](https://docs.m5stack.com/en/products/sku/U190), [CASIC protocol (AT6668 configuration commands)](https://m5stack-doc.oss-cn-shenzhen.aliyuncs.com/1173/CASIC_Multi-mode_Satellite_Navigation_Receiver_Protocol_Specification.pdf)
+- Base DIN (M132): [docs page](https://docs.m5stack.com/en/base/DIN%20BASE), [schematic](https://m5stack-doc.oss-cn-shenzhen.aliyuncs.com/559/SCH_DinBase_V1.1.pdf)
+- Leaf OBD pinout: [leaf-obd](https://leaf-obd.readthedocs.io/en/latest/diagnostic-connector.html); CAN messages: [dalathegreat/leaf_can_bus_messages](https://github.com/dalathegreat/leaf_can_bus_messages)
