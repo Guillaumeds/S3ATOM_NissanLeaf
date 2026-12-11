@@ -23,6 +23,10 @@
 
 ### OBD cable as found (11 Dec 2026, continuity-tested)
 
+![Leaf socket vs cable plug, with the measured colours](leaf-obd-colours.png)
+
+Leaf pin use from the [Nissan Leaf OBD-II manual, diagnostic connector](https://leaf-obd.readthedocs.io/en/latest/diagnostic-connector.html) (mating-end view): Car-CAN H 6 / L 14, EV-CAN H 13 / L 12, AV-CAN H 11 / L 3, chassis GND 4, signal GND 5, +12 V when on 8, permanent +12 V 16.
+
 The cut CAB-10087 has **8 wires** and its colours do **not** follow SparkFun's drawing (that shows 9 wires, red = pin 6).
 Found with the firmware's wire tester (header holes 22/24/26 with pull-ups, probe = GND from hole 1):
 
