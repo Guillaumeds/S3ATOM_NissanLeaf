@@ -1,9 +1,13 @@
 # Leaf Logger: M5Stack CoreS3 SE (ESP32-S3, 16 MB flash) for the Nissan Leaf.
 #
-# Stage 1 (this file): Wi-Fi and firmware updates from the cloud only. It is the image that goes on
-# over USB once; everything after it arrives over Wi-Fi from ${api_base}/firmware/manifest.json
-# (GitHub Pages): checked 60 s after boot and every 5 minutes, installed by itself.
-# The CAN, GPS, SD and screen code comes in later updates.
+# Wi-Fi and firmware updates from the cloud: the image went on over USB once; everything after it
+# arrives over Wi-Fi from ${api_base}/firmware/manifest.json (GitHub Pages): checked 60 s after
+# boot and every 5 minutes, installed by itself. Every update must keep that working.
+#
+# Stage 2: GPS (firmware/leaf_gps.h) and Car-CAN listen-only (firmware/leaf_can.h), shown on the
+# status page. SD logging, cloud upload and the screen come later.
+#   Port A (G2/G1) ............ Unit CAN U085: G2 = CAN TX (into the unit), G1 = CAN RX
+#   M5-Bus pins 15/16 (G18/G17)  Unit GPS: its TX/RX, the order found at run time
 #
 # Partition table: written only by the USB install, never by a Wi-Fi update, so it is sized now
 # for what comes later (see docs/SETUP.md §5):
@@ -28,6 +32,9 @@ esphome:
   project:
     name: guillaumeds.leaf-logger
     version: ${fw_version}
+  includes:
+    - leaf_gps.h
+    - leaf_can.h
   on_boot:
     - priority: -100
       then:
@@ -93,6 +100,29 @@ interval:
   - interval: 5min
     then:
       - script.execute: check_update
+  - interval: 50ms
+    then:
+      - lambda: leaf_gps::poll();
+  - interval: 1s
+    then:
+      - lambda: leaf_can::tick();
+
+# Leaf Car-CAN via the OBD port (CAB-10087: OBD 6/14), 500 kbit/s. Listen-only: never transmits,
+# never acknowledges. Battery polling through the gateway (needs NORMAL mode) comes later.
+canbus:
+  - platform: esp32_can
+    id: car_can
+    tx_pin: GPIO2
+    rx_pin: GPIO1
+    can_id: 0  # required by ESPHome; unused while listen-only
+    bit_rate: 500KBPS
+    mode: LISTENONLY
+    rx_queue_len: 256
+    on_frame:
+      - can_id: 0
+        can_id_mask: 0  # every standard-ID frame
+        then:
+          - lambda: leaf_can::on_frame(can_id, x);
 
 script:
   - id: check_update
@@ -131,6 +161,88 @@ sensor:
     name: Uptime
     update_interval: 60s
 
+  # GPS
+  - platform: template
+    name: GPS latitude
+    unit_of_measurement: "°"
+    accuracy_decimals: 6
+    update_interval: 5s
+    lambda: |-
+      return leaf_gps::has_fix() ? leaf_gps::lat : NAN;
+  - platform: template
+    name: GPS longitude
+    unit_of_measurement: "°"
+    accuracy_decimals: 6
+    update_interval: 5s
+    lambda: |-
+      return leaf_gps::has_fix() ? leaf_gps::lon : NAN;
+  - platform: template
+    name: GPS altitude
+    unit_of_measurement: m
+    accuracy_decimals: 1
+    update_interval: 5s
+    lambda: |-
+      return leaf_gps::has_fix() ? leaf_gps::alt_m : NAN;
+  - platform: template
+    name: GPS speed
+    unit_of_measurement: km/h
+    accuracy_decimals: 1
+    update_interval: 2s
+    lambda: |-
+      return leaf_gps::has_fix() ? leaf_gps::speed_kmh : NAN;
+  - platform: template
+    name: GPS course
+    unit_of_measurement: "°"
+    accuracy_decimals: 0
+    update_interval: 2s
+    lambda: |-
+      return leaf_gps::has_fix() ? leaf_gps::course_deg : NAN;
+  - platform: template
+    name: GPS satellites
+    accuracy_decimals: 0
+    update_interval: 5s
+    lambda: return leaf_gps::sats;
+  - platform: template
+    name: GPS HDOP
+    accuracy_decimals: 1
+    update_interval: 5s
+    lambda: return leaf_gps::hdop;
+  - platform: template
+    name: GPS sentences
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: return leaf_gps::sentences;
+
+  # CAN
+  - platform: template
+    name: CAN frames per second
+    unit_of_measurement: "frames/s"
+    accuracy_decimals: 0
+    update_interval: 2s
+    lambda: return leaf_can::frames_per_s;
+  - platform: template
+    name: CAN frames total
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: return leaf_can::frames;
+  - platform: template
+    name: CAN IDs seen
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: return leaf_can::ids_seen;
+  - platform: template
+    name: Motor speed (0x176, unverified)
+    unit_of_measurement: rpm
+    accuracy_decimals: 0
+    update_interval: 1s
+    lambda: return leaf_can::motor_rpm;
+  - platform: template
+    name: Motor power (0x260, unverified)
+    unit_of_measurement: kW
+    accuracy_decimals: 2
+    update_interval: 1s
+    lambda: return leaf_can::motor_kw;
+
 text_sensor:
   - platform: version
     name: ESPHome version
@@ -139,6 +251,21 @@ text_sensor:
     name: Firmware version
     lambda: return {"${fw_version}"};
     update_interval: never
+  - platform: template
+    name: GPS status
+    update_interval: 5s
+    lambda: return {leaf_gps::status()};
+  - platform: template
+    name: GPS time (UTC)
+    update_interval: 5s
+    lambda: return {leaf_gps::utc_text};
+  - platform: template
+    name: CAN status
+    update_interval: 5s
+    lambda: |-
+      if (leaf_can::active()) return {"receiving"};
+      if (leaf_can::frames > 0) return {"quiet (car off?)"};
+      return {"no frames yet"};
   - platform: wifi_info
     ip_address:
       name: IP address
