@@ -45,6 +45,13 @@ esphome:
     # Grove 5 V for the CAN and GPS units.
     - priority: 900
       then:
+        - lambda: leaf_power::power_up_base(id(bus_int));
+    # The Grove 5 V a little later, once the screen shows something: if switching it on ever cuts the
+    # power, the screen lights and then goes dark, and the firmware isn't yet marked good (that takes
+    # 1 minute of running), so the next start goes back to the previous firmware.
+    - priority: -200
+      then:
+        - delay: 10s
         - lambda: leaf_power::enable_grove_5v(id(bus_int));
     - priority: -100
       then:

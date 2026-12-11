@@ -54,7 +54,11 @@ static const char *power_up_(esphome::i2c::I2CBus *bus) {
   esphome::delay(20);
   if (!bits_(bus, AW, 0x03, 0x02, true)) return "AW9523 LCD reset high";
   esphome::delay(120);
+  return nullptr;
+}
 
+// Returns nullptr on success, else the step that failed. Needs power_up_() first (AW9523 set up).
+static const char *bus_out_on_(esphome::i2c::I2CBus *bus) {
   // precharge_bus_out
   const uint8_t BUS_EN = 0x02;
   uint8_t p0;
@@ -92,8 +96,21 @@ static const char *power_up_(esphome::i2c::I2CBus *bus) {
   return "final BUS_OUT_EN write failed";
 }
 
-static void enable_grove_5v(esphome::i2c::I2CBus *bus) {
+static bool base_ok = false;
+
+// At boot, before the display starts: backlight, LCD reset, AW9523 set-up, BOOST_EN.
+static void power_up_base(esphome::i2c::I2CBus *bus) {
   const char *err = power_up_(bus);
+  base_ok = err == nullptr;
+  grove_status = base_ok ? "off (switching on 10 s after boot)" : err;
+  if (!base_ok) ESP_LOGE(TAG, "Power set-up failed: %s", err);
+}
+
+// 10 s after boot: BUS_OUT_EN with precharge.
+static void enable_grove_5v(esphome::i2c::I2CBus *bus) {
+  if (!base_ok) return;
+  grove_status = "switching on";
+  const char *err = bus_out_on_(bus);
   if (err == nullptr) {
     grove_status = "on";
     ESP_LOGW(TAG, "Grove / M-Bus 5V switched on");
