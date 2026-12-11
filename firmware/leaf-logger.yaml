@@ -101,7 +101,7 @@ i2c:
 improv_serial:
 
 # Screen: ILI9342C on SPI (SCK G36, MOSI G37, CS G3, D/C G35); reset and backlight via leaf_power.h.
-# 8-bit colour buffer (75 KB of internal RAM; PSRAM is left off).
+# No PSRAM: mipi_spi then draws through a small partial buffer.
 spi:
   - id: spi_lcd
     clk_pin: GPIO36
@@ -127,14 +127,17 @@ color:
     hex: "A0A0A0"
 
 display:
-  - platform: ili9xxx
+  # As ESPHome's CoreS3 device page (esphome-devices, M5Stack-CoreS3): mipi_spi, model M5CORE.
+  # The real LCD reset is AW9523 P1_1, pulsed in leaf_power.h before this starts; the model's default
+  # reset pin (G33, an I2S line on the CoreS3) is replaced by G10, unused (M5-Bus pin 2, nothing on it).
+  - platform: mipi_spi
     id: lcd
     model: M5CORE
     spi_id: spi_lcd
     cs_pin: GPIO3
     dc_pin: GPIO35
+    reset_pin: GPIO10
     invert_colors: true
-    color_palette: 8BIT
     data_rate: 40MHz
     update_interval: 2s
     lambda: |-
