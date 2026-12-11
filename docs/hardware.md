@@ -7,7 +7,7 @@
 | M5Stack **CoreS3 SE** ("CS3") | 170-K128-SE | Controller: ESP32-S3, 16 MB flash, 8 MB quad PSRAM, microSD, RTC, 2" touch screen. **No battery, no base: only Port A** |
 | **Unit GPS SMA** (AT6668, ATGM336H module) + 1 m active antenna | 170-U190 | GPS, UART 115200 8N1, NMEA 0183 4.1, up to 10 Hz, 5 V / 41 mA |
 | **Unit CAN**, isolated (CA-IS3050G) | 170-U085 | CAN transceiver, 5 V from Grove only, CAN_H/CAN_L on an HT3.96-4P plug; loose 120 Ω resistor (leave it off: the car's bus is already terminated) |
-| SparkFun **OBD-II to DB9** cable | 474-CAB-10087 | Only wires OBD pins 4, 5, 6, 14, 16 → **Car-CAN only (6/14), not EV-CAN (12/13)** |
+| SparkFun **OBD-II to DB9** cable | 474-CAB-10087 | Wires OBD 2, 4, 5, 6, 7, 10, 14, 15, 16; **not 12/13**. CAN = Car-CAN only: OBD 6 → DB9 3 (CAN-H), 14 → 5 (CAN-L), 5 → 1 (signal GND), 16 → 9 (+12 V, leave empty). Battery data is polled through the gateway (0x79B → 0x7BB, as LeafSpy does); the 100 Hz EV-CAN broadcasts are not reachable with it |
 | AtomS3 Lite ×3 | 170-C124 | One in the biltong box; two spare (possible Car-CAN node later) |
 | Grove hub (U006), Atom Port ABC base (A130) | 170-U006, 170-A130 | In the biltong box. The A130 fits the Atom only, not the CS3 |
 
@@ -26,9 +26,11 @@ outputs on one ESP32 pin corrupt both. Only 5 V and GND could be shared. A hub o
 
 - **`BUS_OUT_EN` = 0 (AW9523 at I2C 0x58, internal bus G12/G11):** the Grove 5 V rail (`BUS_OUT`) is joined
   to the USB/PMU 5 V rail through U19. On USB, the Grove ports get 5 V (680 mA max). The DIN Base feeds the
-  CS3 the same way, from 12 V. **Firmware keeps this at 0.**
-- **`BUS_OUT_EN` = 1:** the Grove ports are fed from the battery boost converter instead (U14). The SE has no
-  battery, so this would cut power to the Grove ports.
+  CS3 the same way, from 12 V. Default; works with either power source.
+- **`BUS_OUT_EN` = 1:** the Grove ports are fed instead from the SY7088 boost converter (U14, `BOOST_EN`),
+  which runs off the AXP2101 system rail (live on USB power too), and the Grove rail no longer feeds the CS3.
+  This is what M5Unified's `setExtOutput(true)` does. Fine on USB power; wrong with a DIN Base, which powers
+  the CS3 *through* the Grove/M5-Bus 5 V rail.
 - **`USB_OTG_EN` = 1:** feeds 5 V out of the USB-C port (USB host mode) and disconnects USB power in. Keep it 0.
 
 ## Base needed for the car
