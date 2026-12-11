@@ -50,7 +50,8 @@ static const char *reset_reason_() {
   }
 }
 
-static std::string json(const char *device, const char *fw, float rssi) {
+static std::string json(const char *device, const char *fw, float rssi, bool w22 = false, bool w24 = false,
+                        bool w26 = false) {
   using namespace leaf_gps;
   std::string s;
   s.reserve(1600);
@@ -63,6 +64,10 @@ static std::string json(const char *device, const char *fw, float rssi) {
   str_(s, "reset", reset_reason_());
   num_(s, "posts_ok", posts_ok, 0);
   num_(s, "posts_fail", posts_fail, 0);
+  s += "\"wire_test\":{";
+  s += w22 ? "\"h22\":true," : "\"h22\":false,";
+  s += w24 ? "\"h24\":true," : "\"h24\":false,";
+  s += w26 ? "\"h26\":true}," : "\"h26\":false},";
 
   bool fix = has_fix();
   s += "\"gps\":{";

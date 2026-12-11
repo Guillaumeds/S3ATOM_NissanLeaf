@@ -171,7 +171,7 @@ display:
 
       // Wire test strip: three boxes, green while that hole's wire is connected to the probe.
       {
-        const char *label[3] = {"21 RED", "22 YELLOW", "23 3RD"};
+        const char *label[3] = {"22 RED", "24 YELLOW", "26 3RD"};
         bool on[3] = {id(wire_a).state, id(wire_b).state, id(wire_c).state};
         bool any = on[0] || on[1] || on[2];
         if (any) it.filled_rectangle(0, 150, 320, 90, Color(0, 0, 0));
@@ -226,7 +226,7 @@ interval:
                 request_headers:
                   Content-Type: application/json
                 body: !lambda |-
-                  return leaf_status::json("${name}", "${fw_version}", wifi::global_wifi_component->wifi_rssi());
+                  return leaf_status::json("${name}", "${fw_version}", wifi::global_wifi_component->wifi_rssi(), id(wire_a).state, id(wire_b).state, id(wire_c).state);
                 capture_response: true
                 on_response:
                   then:
@@ -288,22 +288,23 @@ script:
 # (3.3 V through ~45 kOhm, microamps). A wire in one of them that is connected to GND (header pins 1/3/5),
 # through the probe jumper and the OBD cable, pulls it low and the screen shows that wire. Nothing is fed
 # into the cable; it must not be plugged into the car while testing.
-#   hole 21 = G6 (red wire), hole 22 = G7 (yellow wire), hole 23 = G13 (third wire)
+#   bottom row, side by side: hole 22 = G7 (red wire), hole 24 = G0 (yellow wire), hole 26 = G14 (third wire)
+#   (G0 is a boot strap pin: only read at power-on, an input with pull-up is fine afterwards.)
 binary_sensor:
   - platform: gpio
     id: wire_a
-    name: Wire test hole 21
-    pin: {number: GPIO6, mode: {input: true, pullup: true}, inverted: true}
-    filters: [delayed_on_off: 20ms]
-  - platform: gpio
-    id: wire_b
     name: Wire test hole 22
     pin: {number: GPIO7, mode: {input: true, pullup: true}, inverted: true}
     filters: [delayed_on_off: 20ms]
   - platform: gpio
+    id: wire_b
+    name: Wire test hole 24
+    pin: {number: GPIO0, ignore_strapping_warning: true, mode: {input: true, pullup: true}, inverted: true}
+    filters: [delayed_on_off: 20ms]
+  - platform: gpio
     id: wire_c
-    name: Wire test hole 23
-    pin: {number: GPIO13, mode: {input: true, pullup: true}, inverted: true}
+    name: Wire test hole 26
+    pin: {number: GPIO14, mode: {input: true, pullup: true}, inverted: true}
     filters: [delayed_on_off: 20ms]
 
 button:
