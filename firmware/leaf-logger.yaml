@@ -139,7 +139,7 @@ display:
     reset_pin: GPIO10
     invert_colors: true
     data_rate: 40MHz
-    update_interval: 2s
+    update_interval: 500ms
     lambda: |-
       auto white = Color(255, 255, 255);
       it.fill(Color(0, 0, 0));
@@ -170,6 +170,12 @@ display:
                 (unsigned) leaf_status::posts_fail);
       y += dy;
       it.printf(8, y, id(font_small), id(c_grey), "Up %u min", (unsigned) (millis() / 60000));
+      if (id(wire_test).state) {
+        it.filled_rectangle(0, 150, 320, 90, id(c_ok));
+        it.print(160, 195, id(font_big), Color(0, 0, 0), TextAlign::CENTER, "WIRE TEST: CONNECTED");
+      } else {
+        it.print(312, y, id(font_small), id(c_grey), TextAlign::TOP_RIGHT, "Wire test: open");
+      }
 
 # Status page on the home Wi-Fi: http://leaf-logger.local/
 web_server:
@@ -270,6 +276,22 @@ script:
                       format: "Firmware update starting"
                   - update.perform:
                       id: fw_update
+
+# Wire tester (no multimeter): M5-Bus header pin 21 (G6) with a pull-up. Anything that connects it to
+# GND (header pins 1, 3, 5) shows on the screen as CONNECTED: used to find which loose wire of the
+# OBD cable goes to which plug pin.
+binary_sensor:
+  - platform: gpio
+    id: wire_test
+    name: Wire test (header pin 21)
+    pin:
+      number: GPIO6
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    filters:
+      - delayed_on_off: 30ms
 
 button:
   - platform: template
