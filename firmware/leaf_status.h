@@ -56,7 +56,7 @@ static std::string json(const char *device, const char *fw, float rssi, bool w22
                         bool w26 = false, const char *ssid = "") {
   using namespace leaf_gps;
   std::string s;
-  s.reserve(1600);
+  s.reserve(6000);
   s += '{';
   str_(s, "device", device);
   str_(s, "fw", fw);

@@ -3,7 +3,8 @@
 // confirmed it stored that file; an interrupted upload starts again from the oldest file.
 //
 // Three tasks, so a slow screen, Wi-Fi or card never loses CAN frames:
-//   can_task_     owns the CAN controller (listen-only, 500 kbit/s, Port A: G2 TX, G1 RX). Encodes each
+//   can_task_     owns the CAN controller (500 kbit/s, Port A: G2 TX, G1 RX), asks the battery controller for
+//                 its data (read-only, see "battery poller"). Encodes each
 //                 frame (leaf_logfmt.h) into a 1 MB buffer in PSRAM and hands it to the main loop for the
 //                 screen and status page (leaf_can, leaf_carlog). A file ("segment") starts with the first
 //                 frame, ends after 1 MB or 10 s without frames (car off).
@@ -191,10 +192,164 @@ static void side_records_(uint32_t ms) {
   }
 }
 
-static void can_task_(void *) {
+// one frame into the log (received, or sent by the battery poller below)
+static void log_frame_(uint32_t ms, uint32_t id, uint8_t dlc, const uint8_t *data) {
+  if (seg_open_ && (seg_bytes_ >= SEG_MAX || enc_->table_full())) seg_end_();
+  if (!seg_open_) seg_start_(ms);
+  if (!seg_open_ || ring_free_() < 64) { ring_lost = ring_lost + 1; return; }
+  uint8_t b[32];
+  int n = enc_->time(b, ms);
+  int k = enc_->frame(b + n, id, dlc, data);
+  if (k == 0) {  // table full: this frame opens the next file
+    seg_end_();
+    if (!seg_open_ && seg_start_(ms)) { n = enc_->time(b, ms); k = enc_->frame(b + n, id, dlc, data); }
+    else { n = 0; }
+  }
+  if (k == 0) ring_lost = ring_lost + 1;
+  if (n + k > 0) emit_(b, n + k);
+}
+
+// ---------------------------------------------------------------- battery poller
+// Asks the battery controller (LBC) for its data the way LeafSpy does: read-only diagnostic requests
+// (service 0x21 "read data by local identifier") to 0x79B, answers from 0x7BB, ISO-TP multi-frame. The
+// gateway passes these between the OBD port's Car-CAN and the battery's EV-CAN while the car is on.
+// Group 1: pack current, voltage, SOC, SOH, Ah; 2: the 96 cell voltages; 4: pack temperatures; 3, 5, 6:
+// other battery data (min/max, shunts). Both requests and answers go into the log as ordinary frames,
+// decoded later. Only while the car's CAN is active. Never anything but these reads.
+// Safety: the controller now acknowledges frames (normal mode). Any sign of trouble on the bus (error
+// warning, error passive, bus off) stops the requests for this power-on and goes back to listen-only.
+static const uint32_t LBC_REQ = 0x79B, LBC_RSP = 0x7BB;
+static const bool POLL_ENABLED = true;
+struct PollGroup { uint8_t grp; uint32_t period_ms; uint32_t last_ms; uint8_t neg; };
+static PollGroup poll_groups_[] = {
+    {0x01, 500, 0, 0}, {0x02, 5000, 0, 0}, {0x04, 5000, 0, 0},
+    {0x03, 30000, 0, 0}, {0x05, 30000, 0, 0}, {0x06, 30000, 0, 0},
+};
+static const int N_GROUPS = sizeof(poll_groups_) / sizeof(poll_groups_[0]);
+// shown on the status page (under mux_)
+static uint8_t lbc_data_[N_GROUPS][256];
+static uint16_t lbc_len_[N_GROUPS];
+static volatile uint32_t lbc_ok = 0, lbc_timeout = 0, lbc_neg = 0, lbc_tx_fail = 0;
+static volatile bool poll_on = false, poll_stopped = false;
+static char poll_why[48] = "";
+
+static int poll_cur_ = -1;            // group index waiting for an answer, -1 = none
+static uint32_t poll_t_ = 0, poll_next_ms_ = 0;
+static uint8_t rx_buf_[256];
+static uint16_t rx_len_ = 0, rx_got_ = 0;
+static uint8_t rx_sn_ = 0;
+
+static bool send_(uint32_t ms, uint32_t id, const uint8_t *d) {
+  twai_message_t m = {};
+  m.identifier = id;
+  m.data_length_code = 8;
+  memcpy(m.data, d, 8);
+  if (twai_transmit(&m, 0) != ESP_OK) { lbc_tx_fail = lbc_tx_fail + 1; return false; }
+  log_frame_(ms, id, 8, d);
+  return true;
+}
+
+static void poll_done_(bool ok) {
+  if (ok && poll_cur_ >= 0) {
+    uint16_t n = rx_got_ < rx_len_ ? rx_got_ : rx_len_;
+    portENTER_CRITICAL(&mux_);
+    memcpy(lbc_data_[poll_cur_], rx_buf_, n);
+    lbc_len_[poll_cur_] = n;
+    portEXIT_CRITICAL(&mux_);
+    lbc_ok = lbc_ok + 1;
+  }
+  poll_cur_ = -1;
+  poll_next_ms_ = esphome::millis() + 60;  // a short gap between requests
+}
+
+// an answer frame from the battery controller
+static void poll_rx_(uint32_t ms, const uint8_t *d, uint8_t dlc) {
+  if (poll_cur_ < 0 || dlc < 2) return;
+  uint8_t type = d[0] >> 4;
+  if (type == 0) {  // single frame: short answer, or "7F 21 xx" = not supported
+    uint8_t n = d[0] & 0x0F;
+    if (n >= 3 && d[1] == 0x7F && d[3] == 0x78) { poll_t_ = ms; return; }  // "busy, answer coming"
+    if (n >= 3 && d[1] == 0x7F) {
+      lbc_neg = lbc_neg + 1;
+      if (poll_groups_[poll_cur_].neg < 255) poll_groups_[poll_cur_].neg++;
+      poll_done_(false);
+      return;
+    }
+    rx_len_ = n > 7 ? 7 : n;
+    memcpy(rx_buf_, d + 1, rx_len_);
+    rx_got_ = rx_len_;
+    poll_done_(true);
+  } else if (type == 1) {  // first frame: ask for the rest (flow control: send all, no delay)
+    rx_len_ = ((d[0] & 0x0F) << 8) | d[1];
+    if (rx_len_ > sizeof(rx_buf_)) rx_len_ = sizeof(rx_buf_);
+    memcpy(rx_buf_, d + 2, 6);
+    rx_got_ = 6;
+    rx_sn_ = 1;
+    poll_t_ = ms;
+    const uint8_t fc[8] = {0x30, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    if (!send_(ms, LBC_REQ, fc)) poll_done_(false);
+  } else if (type == 2) {  // consecutive frame
+    if ((d[0] & 0x0F) != (rx_sn_ & 0x0F)) { poll_done_(false); return; }
+    rx_sn_++;
+    for (int i = 1; i < dlc && rx_got_ < rx_len_; i++) rx_buf_[rx_got_++] = d[i];
+    poll_t_ = ms;
+    if (rx_got_ >= rx_len_) poll_done_(true);
+  }
+}
+
+static void poll_stop_(const char *why) {
+  poll_stopped = true;
+  poll_on = false;
+  snprintf(poll_why, sizeof(poll_why), "%s", why);
+  ESP_LOGW(TAG, "battery requests stopped: %s; back to listen-only", why);
+  twai_stop();
+  twai_driver_uninstall();
   twai_general_config_t g = TWAI_GENERAL_CONFIG_DEFAULT(GPIO_NUM_2, GPIO_NUM_1, TWAI_MODE_LISTEN_ONLY);
   g.rx_queue_len = 1024;
   g.tx_queue_len = 0;
+  g.alerts_enabled = TWAI_ALERT_NONE;
+  twai_timing_config_t t = TWAI_TIMING_CONFIG_500KBITS();
+  twai_filter_config_t f = TWAI_FILTER_CONFIG_ACCEPT_ALL();
+  if (twai_driver_install(&g, &t, &f) != ESP_OK || twai_start() != ESP_OK) {
+    snprintf(last_error, sizeof(last_error), "CAN driver failed after stop");
+    can_ok = false;
+  }
+}
+
+static void poll_tick_(uint32_t ms) {
+  if (!poll_on) return;
+  if (poll_cur_ >= 0) {
+    if (ms - poll_t_ > 500) { lbc_timeout = lbc_timeout + 1; poll_done_(false); }
+    return;
+  }
+  // only while the car is on (frames in the last second), and not in the first 15 s after power-on
+  if (ms < 15000 || can_last_ms == 0 || ms - can_last_ms > 1000) return;
+  if ((int32_t) (ms - poll_next_ms_) < 0) return;
+  int best = -1;
+  int32_t best_late = 0;
+  for (int i = 0; i < N_GROUPS; i++) {
+    PollGroup &g = poll_groups_[i];
+    if (g.neg >= 3) continue;  // this car doesn't have that group
+    int32_t late = g.last_ms == 0 ? 1000000 : (int32_t) (ms - g.last_ms - g.period_ms);
+    if (late >= 0 && (best < 0 || late > best_late)) { best = i; best_late = late; }
+  }
+  if (best < 0) return;
+  poll_groups_[best].last_ms = ms;
+  const uint8_t req[8] = {0x02, 0x21, poll_groups_[best].grp, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+  if (send_(ms, LBC_REQ, req)) {
+    poll_cur_ = best;
+    poll_t_ = ms;
+    rx_len_ = rx_got_ = 0;
+  } else {
+    poll_next_ms_ = ms + 1000;
+  }
+}
+
+static void can_task_(void *) {
+  twai_general_config_t g = TWAI_GENERAL_CONFIG_DEFAULT(
+      GPIO_NUM_2, GPIO_NUM_1, POLL_ENABLED ? TWAI_MODE_NORMAL : TWAI_MODE_LISTEN_ONLY);
+  g.rx_queue_len = 1024;
+  g.tx_queue_len = POLL_ENABLED ? 8 : 0;
   g.alerts_enabled = TWAI_ALERT_NONE;
   twai_timing_config_t t = TWAI_TIMING_CONFIG_500KBITS();
   twai_filter_config_t f = TWAI_FILTER_CONFIG_ACCEPT_ALL();
@@ -205,10 +360,11 @@ static void can_task_(void *) {
     return;
   }
   can_ok = true;
-  uint32_t last_status = 0;
+  poll_on = POLL_ENABLED;
+  uint32_t last_status = 0, last_err_check = 0, last_bus_errors = 0;
   for (;;) {
     twai_message_t m;
-    bool got = twai_receive(&m, pdMS_TO_TICKS(100)) == ESP_OK;
+    bool got = twai_receive(&m, pdMS_TO_TICKS(20)) == ESP_OK;
     uint32_t ms = esphome::millis();
     if (got && !m.rtr) {
       can_frames = can_frames + 1;
@@ -216,33 +372,27 @@ static void can_task_(void *) {
       Frame fr{ms, m.identifier | (m.extd ? 0x80000000u : 0), (uint8_t) (m.data_length_code > 8 ? 8 : m.data_length_code), {}};
       memcpy(fr.data, m.data, fr.dlc);
       xQueueSend(frames_q_, &fr, 0);
-      if (seg_open_ && (seg_bytes_ >= SEG_MAX || enc_->table_full())) seg_end_();
-      if (!seg_open_) seg_start_(ms);
-      if (seg_open_) {
-        if (ring_free_() < 64) {
-          ring_lost = ring_lost + 1;
-        } else {
-          uint8_t b[32];
-          int n = enc_->time(b, ms);
-          int k = enc_->frame(b + n, fr.id, fr.dlc, fr.data);
-          if (k == 0) {  // table full: this frame opens the next file
-            seg_end_();
-            if (!seg_open_ && seg_start_(ms)) { n = enc_->time(b, ms); k = enc_->frame(b + n, fr.id, fr.dlc, fr.data); }
-            else { n = 0; }
-          }
-          if (k == 0) ring_lost = ring_lost + 1;
-          if (n + k > 0) emit_(b, n + k);
-        }
-      } else {
-        ring_lost = ring_lost + 1;
-      }
+      log_frame_(ms, fr.id, fr.dlc, fr.data);
+      if (fr.id == LBC_RSP) poll_rx_(ms, fr.data, fr.dlc);
     }
+    poll_tick_(ms);
     side_records_(ms);
     if (seg_open_ && ms - can_last_ms > SEG_GAP_MS) seg_end_();
-    if (ms - last_status > 1000) {
+    if (ms - last_status > 200) {
       last_status = ms;
       twai_status_info_t s;
-      if (twai_get_status_info(&s) == ESP_OK) can_lost = s.rx_missed_count + s.rx_overrun_count;
+      if (twai_get_status_info(&s) == ESP_OK) {
+        can_lost = s.rx_missed_count + s.rx_overrun_count;
+        if (poll_on) {
+          if (s.state == TWAI_STATE_BUS_OFF) poll_stop_("bus off");
+          else if (s.tx_error_counter >= 96 || s.rx_error_counter >= 96) poll_stop_("CAN error counters high");
+          else if (ms - last_err_check >= 1000) {  // more than 20 bus errors in a second
+            if (last_err_check != 0 && s.bus_error_count - last_bus_errors > 20) poll_stop_("CAN bus errors");
+            last_err_check = ms;
+            last_bus_errors = s.bus_error_count;
+          }
+        }
+      }
     }
   }
 }
@@ -640,6 +790,25 @@ static void json(std::string &s) {
            up_bytes / 1048576.0, (unsigned) up_fail, (unsigned) up_kbps, (unsigned) can_lost, (unsigned) ring_lost,
            (unsigned) ((head_ - tail_) >> 10), ram_is_psram() ? "true" : "false", err);
   s += b;
+  // battery controller answers (raw, decoded later), plus poller counters
+  snprintf(b, sizeof(b), "\"lbc\":{\"on\":%s,\"stopped\":%s,\"why\":\"%s\",\"ok\":%u,\"timeout\":%u,\"neg\":%u,\"tx_fail\":%u,\"groups\":{",
+           poll_on ? "true" : "false", poll_stopped ? "true" : "false", poll_why, (unsigned) lbc_ok, (unsigned) lbc_timeout,
+           (unsigned) lbc_neg, (unsigned) lbc_tx_fail);
+  s += b;
+  for (int i = 0; i < N_GROUPS; i++) {
+    uint8_t d[256];
+    uint16_t n;
+    portENTER_CRITICAL(&mux_);
+    n = lbc_len_[i];
+    memcpy(d, lbc_data_[i], n);
+    portEXIT_CRITICAL(&mux_);
+    snprintf(b, sizeof(b), "%s\"%d\":\"", i ? "," : "", poll_groups_[i].grp);
+    s += b;
+    static const char hx[] = "0123456789ABCDEF";
+    for (int k = 0; k < n; k++) { s += hx[d[k] >> 4]; s += hx[d[k] & 15]; }
+    s += '"';
+  }
+  s += "}},";
 }
 
 }  // namespace leaf_log
