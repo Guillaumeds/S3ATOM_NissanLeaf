@@ -6,4 +6,20 @@ Data logger for a 2010 Nissan Leaf on an M5Stack CoreS3 SE (ESP32-S3), with firm
 - Setup, first install from an Android phone, updates: [docs/SETUP.md](docs/SETUP.md)
 - Firmware: [firmware/leaf-logger.yaml](firmware/leaf-logger.yaml) (ESPHome, built by GitHub Actions)
 
-Stage 1 (now): Wi-Fi and cloud updates only. Next: CAN (EV-CAN), GPS, microSD logging, screen, upload.
+- Status site: <https://leaf.briefbudget.com> (Worker in [worker/](worker/))
+
+## Phase 1: drive log (done)
+
+Every Car-CAN frame (OBD pins 6/14, listen-only) and a GPS fix once a second are written to the microSD card
+(`/LEAF/L0000123.BIN`, 1 MB files, format in [firmware/leaf_logfmt.h](firmware/leaf_logfmt.h), ~3.7 bytes per
+frame, about 25 MB per hour of driving). Whenever the logger has Wi-Fi it uploads the oldest file to
+`leaf.briefbudget.com/api/log` (R2 bucket `leaf-logs`, indexed in D1 table `logs`), and deletes it from the card only
+after the site confirms. An interrupted upload starts again from the oldest file. The screen's SD line shows
+files and MB waiting, upload progress, or "synced".
+
+- Card: FAT32 (a card the logger can't read, e.g. a new exFAT 64 GB card, is formatted FAT32 once).
+- Files in the cloud: `GET /api/logs` (index), `GET /api/logs/<id>` (one file).
+- Decode: `python3 tools/leaflog.py FILE --candump` (candump format for SavvyCAN / cantools),
+  `--summary`, or no option for every record. Format test: `tools/test_logfmt.sh`.
+
+Phase 2 (later): phone on the logger's Wi-Fi while driving; route planning with speed, range and chargers.
