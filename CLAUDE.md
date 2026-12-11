@@ -10,7 +10,7 @@
 - The device pulls OTA updates from `https://guillaumeds.github.io/S3ATOM_NissanLeaf/firmware/manifest.json`.
   Never commit secrets: the repo is public.
 - The partition table (`esp32: partitions:`) is only written by a USB install. Don't change it: a Wi-Fi update
-  can't apply it, and the owner has no USB on his own laptop (first install was from an Android phone).
+  can't apply it, and the owner's own laptop has no USB (first install was from an Android phone).
 - Every update must keep Wi-Fi, `ota: http_request`, the `update:` entity and the 5-minute `check_update`
   working, or the device can only be recovered over USB.
 - Same pattern as the biltong box (repo `Guillaumeds/AtomS3_BiltongBox`) and the oil monitor.
