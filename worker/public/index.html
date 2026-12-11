@@ -56,6 +56,7 @@ async function load() {
     card('GPS', [
       ['Status', g.status || '–', g.fix ? 'ok' : g.found ? 'warn' : 'bad'],
       ['Satellites', f(g.sats)], ['HDOP', f(g.hdop, 1)],
+      ['Signal (10 s avg, best 4)', g.snr_avg10 == null ? '-' : f(g.snr_avg10, 0) + ' dB-Hz'], ['Heard / strong', f(g.tracked) + ' / ' + f(g.strong30)],
       ['Latitude', f(g.lat, 6)], ['Longitude', f(g.lon, 6)], ['Altitude', f(g.alt, 1, ' m')],
       ['Speed', f(g.speed, 1, ' km/h')], ['Course', f(g.course, 0, '°')], ['UTC', g.utc || '–'],
       ['GPS TX pin / baud', g.found ? `G${g.rx_pin} / ${g.baud}` : '–'],

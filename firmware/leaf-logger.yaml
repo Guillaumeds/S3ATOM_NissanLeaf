@@ -115,6 +115,10 @@ font:
   - file: "gfonts://Roboto@700"
     id: font_big
     size: 24
+  - file: "gfonts://Roboto@700"
+    id: font_huge
+    size: 56
+    glyphs: "0123456789-"
 
 color:
   - id: c_ok
@@ -167,16 +171,21 @@ display:
       int r = leaf_gps::signal_rating();
       Color band = r == 3 ? id(c_ok) : r == 2 ? id(c_warn) : id(c_bad);
       const char *word = r == 3 ? "GOOD" : r == 2 ? "FAIR" : r == 1 ? "WEAK" : (leaf_gps::found ? "NO SIGNAL" : "NO GPS");
-      it.filled_rectangle(0, 128, 320, 30, band);
-      if (std::isnan(leaf_gps::snr_best4))
-        it.printf(8, 131, id(font_big), black, "GPS %s", word);
+      // band y128..186: big number = 10 s average of the 4 strongest satellites (dB-Hz)
+      it.filled_rectangle(0, 128, 320, 58, band);
+      if (std::isnan(leaf_gps::snr_avg10) || leaf_gps::tracked == 0)
+        it.print(8, 157, id(font_huge), black, TextAlign::CENTER_LEFT, "--");
       else
-        it.printf(8, 131, id(font_big), black, "GPS %s  %.0f dB", word, leaf_gps::snr_best4);
-      it.printf(312, 135, id(font_small), black, TextAlign::TOP_RIGHT, "%s", leaf_gps::has_fix() ? "FIX" : "no fix");
-      it.printf(8, 162, id(font_small), white, "%d used / %d heard   HDOP %s", leaf_gps::sats, leaf_gps::tracked,
+        it.printf(8, 157, id(font_huge), black, TextAlign::CENTER_LEFT, "%.0f", leaf_gps::snr_avg10);
+      it.print(96, 166, id(font_small), black, "dB");
+      it.printf(312, 132, id(font_big), black, TextAlign::TOP_RIGHT, "%s", word);
+      it.printf(312, 162, id(font_small), black, TextAlign::TOP_RIGHT, "%s  %d strong",
+                leaf_gps::has_fix() ? "FIX" : "no fix", leaf_gps::strong30);
+      it.printf(8, 188, id(font_small), white, "%d used / %d heard   HDOP %s", leaf_gps::sats, leaf_gps::tracked,
                 std::isnan(leaf_gps::hdop) || leaf_gps::hdop > 50 ? "-" : str_sprintf("%.1f", leaf_gps::hdop).c_str());
       {
-        const int base = 238, hmax = 50, n = leaf_gps::tracked < 16 ? leaf_gps::tracked : 16;
+        // one bar per satellite, strongest first; 30 px = 50 dB, grey line at 35 dB
+        const int base = 239, hmax = 30, n = leaf_gps::tracked < 16 ? leaf_gps::tracked : 16;
         for (int i = 0; i < n; i++) {
           int v = leaf_gps::snr_sorted[i];
           int h = v * hmax / 50;
@@ -185,7 +194,7 @@ display:
           Color c = v >= 35 ? id(c_ok) : v >= 30 ? id(c_warn) : id(c_bad);
           it.filled_rectangle(i * 20 + 1, base - h, 18, h, c);
         }
-        it.line(0, base - 35 * hmax / 50, 319, base - 35 * hmax / 50, id(c_grey));  // 35 dB "good" line
+        it.line(0, base - 35 * hmax / 50, 319, base - 35 * hmax / 50, id(c_grey));
       }
 
       // ---- wire tester overlay, only while a test hole is connected

@@ -39,6 +39,10 @@ static int sat_count = 0;
 static int tracked = 0;          // satellites with a signal (C/N0 > 0)
 static float snr_best4 = NAN;    // mean C/N0 of the 4 strongest, dB-Hz
 static uint8_t snr_sorted[MAX_SATS];  // strongest first, `tracked` of them
+static float snr_avg10 = NAN;    // snr_best4 averaged over the last 10 s: the steady number to write down
+static int strong30 = 0;         // satellites at 30 dB-Hz or better
+static float hist10_[10];
+static int hist_n_ = 0, hist_i_ = 0;
 
 // ---- internals
 static bool driver_ok = false, found = false;
@@ -213,11 +217,23 @@ static void update_signal() {
     while (j >= 0 && snr_sorted[j] < v) { snr_sorted[j + 1] = snr_sorted[j]; j--; }
     snr_sorted[j + 1] = v;
   }
-  if (tracked == 0) { snr_best4 = NAN; return; }
-  int m = tracked < 4 ? tracked : 4;
-  float sum = 0;
-  for (int i = 0; i < m; i++) sum += snr_sorted[i];
-  snr_best4 = sum / m;
+  strong30 = 0;
+  for (int i = 0; i < tracked; i++) if (snr_sorted[i] >= 30) strong30++;
+  if (tracked == 0) {
+    snr_best4 = NAN;
+  } else {
+    int m = tracked < 4 ? tracked : 4;
+    float sum = 0;
+    for (int i = 0; i < m; i++) sum += snr_sorted[i];
+    snr_best4 = sum / m;
+  }
+  // 10 s running mean (no signal counts as 0, so moving the antenna into a dead spot pulls it down)
+  hist10_[hist_i_] = std::isnan(snr_best4) ? 0.0f : snr_best4;
+  hist_i_ = (hist_i_ + 1) % 10;
+  if (hist_n_ < 10) hist_n_++;
+  float t = 0;
+  for (int i = 0; i < hist_n_; i++) t += hist10_[i];
+  snr_avg10 = t / hist_n_;
 }
 
 // 0 = none, 1 = weak, 2 = fair, 3 = good. Needs 4 satellites with a signal to be better than weak.

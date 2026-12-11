@@ -83,6 +83,8 @@ static std::string json(const char *device, const char *fw, float rssi, bool w22
   num_(s, "hdop", hdop, 1);
   num_(s, "tracked", tracked, 0);
   num_(s, "snr_best4", snr_best4, 1);
+  num_(s, "snr_avg10", snr_avg10, 1);
+  num_(s, "strong30", strong30, 0);
   s += "\"snr\":[";
   for (int i = 0; i < tracked; i++) {
     char b[8];
