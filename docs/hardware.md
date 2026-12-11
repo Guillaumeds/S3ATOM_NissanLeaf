@@ -19,6 +19,27 @@
 | GPS red / black | Spliced onto the CAN unit's Grove cable red / black | 5 V / GND (Port A's 5 V = header pin 28 = `BUS_OUT`, same rail) |
 | GPS yellow + white | The **two holes of the middle column** of the 2 × 15 M5-Bus header (8th from either end): pins 15 (G18) and 16 (G17) | Either way round: the firmware listens on both pins first, takes the one carrying NMEA as RX and only then drives the other as TX |
 
+| OBD cable (CAB-10087, DB9 end cut off) | CAN unit screw terminal: **orange → H, green → L, brown → G** | See the cable table below |
+
+### OBD cable as found (11 Dec 2026, continuity-tested)
+
+The cut CAB-10087 has **8 wires** and its colours do **not** follow SparkFun's drawing (that shows 9 wires, red = pin 6).
+Found with the firmware's wire tester (header holes 22/24/26 with pull-ups, probe = GND from hole 1):
+
+| Wire | OBD pin | Use |
+|---|---|---|
+| orange | 6 CAN-H | CAN unit **H** |
+| green | 14 CAN-L | CAN unit **L** |
+| brown | 4 chassis GND | CAN unit **G** (no wire reaches pin 5, signal GND) |
+| **red** | **16 +12 V battery, always live** | taped, never connected |
+| yellow | 7 K-line | taped |
+| white | 15 L-line | taped |
+| blue | 10 J1850− | taped |
+| pink | 2 J1850+ | taped |
+
+OBD plug face (pins towards you): row 1–8 on top with **1 at the top right**, 16 bottom left (mirror of the car socket).
+The 120 Ω resistor that came with the CAN unit is not fitted (the car's bus is already terminated).
+
 Why the middle column: pin n sits in column (n+1)/2, so pins 15 and 16 are column 8 of 15, the same from either
 end. Turning the board round only swaps 15 and 16.
 
