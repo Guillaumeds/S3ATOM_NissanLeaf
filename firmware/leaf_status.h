@@ -7,6 +7,7 @@
 #include "esp_heap_caps.h"
 #include "esp_system.h"
 #include "leaf_can.h"
+#include "leaf_carlog.h"
 #include "leaf_gps.h"
 
 namespace leaf_status {
@@ -118,6 +119,7 @@ static std::string json(const char *device, const char *fw, float rssi, bool w22
     }
   end_(s, ']');
   end_(s, '}');
+  leaf_carlog::json(s);
   end_(s, '}');
   s.pop_back();  // trailing comma after the outer object
   return s;
