@@ -4,6 +4,7 @@
 # arrives over Wi-Fi from ${api_base}/firmware/manifest.json (GitHub Pages): checked 60 s after
 # boot and every 5 minutes, installed by itself. Every update must keep that working.
 #
+# Boot: switches on the Grove/M-Bus 5 V (firmware/leaf_power.h), which feeds the CAN and GPS units.
 # Stage 2: GPS (firmware/leaf_gps.h) and Car-CAN listen-only (firmware/leaf_can.h), shown on the
 # status page. SD logging, cloud upload and the screen come later.
 #   Port A (G2/G1) ............ Unit CAN U085: G2 = CAN TX (into the unit), G1 = CAN RX
@@ -22,6 +23,8 @@ substitutions:
   name: leaf-logger
   fw_version: "0.0.0-dev"
   api_base: "https://guillaumeds.github.io/S3ATOM_NissanLeaf"
+  # Cloud status site (worker/): the logger posts a status report every 30 s while on Wi-Fi.
+  status_url: "https://leaf.briefbudget.com/api/ingest"
   # Fallback hotspot password; CI overrides it with the AP_PASSWORD repository secret if one is set.
   # The repository is public, so this default is visible to anyone.
   ap_password: "leaf-setup"
@@ -33,9 +36,15 @@ esphome:
     name: guillaumeds.leaf-logger
     version: ${fw_version}
   includes:
+    - leaf_power.h
     - leaf_gps.h
     - leaf_can.h
+    - leaf_status.h
   on_boot:
+    # After the I2C bus is up, before anything else: power for the CAN and GPS units.
+    - priority: 600
+      then:
+        - lambda: leaf_power::enable_grove_5v(id(bus_int));
     - priority: -100
       then:
         # Not straight away: an update installed within ~1 minute of boot that then resets is rolled
@@ -73,6 +82,14 @@ wifi:
 
 captive_portal:
 
+# Internal I2C: AXP2101 power chip (0x34), AW9523 IO expander (0x58). Only leaf_power.h uses it.
+i2c:
+  - id: bus_int
+    sda: GPIO12
+    scl: GPIO11
+    frequency: 100kHz
+    scan: false
+
 improv_serial:
 
 # Status page on the home Wi-Fi: http://leaf-logger.local/
@@ -106,6 +123,26 @@ interval:
   - interval: 1s
     then:
       - lambda: leaf_can::tick();
+  - interval: 30s
+    then:
+      - if:
+          condition:
+            wifi.connected:
+          then:
+            - http_request.post:
+                url: ${status_url}
+                request_headers:
+                  Content-Type: application/json
+                body: !lambda |-
+                  return leaf_status::json("${name}", "${fw_version}", wifi::global_wifi_component->wifi_rssi());
+                on_response:
+                  then:
+                    - lambda: |-
+                        if (response->status_code == 200) leaf_status::posts_ok++;
+                        else leaf_status::posts_fail++;
+                on_error:
+                  then:
+                    - lambda: leaf_status::posts_fail++;
 
 # Leaf Car-CAN via the OBD port (CAB-10087: OBD 6/14), 500 kbit/s. Listen-only: never transmits,
 # never acknowledges. Battery polling through the gateway (needs NORMAL mode) comes later.
@@ -251,6 +288,10 @@ text_sensor:
     name: Firmware version
     lambda: return {"${fw_version}"};
     update_interval: never
+  - platform: template
+    name: Grove 5V
+    update_interval: 10s
+    lambda: return {leaf_power::grove_status};
   - platform: template
     name: GPS status
     update_interval: 5s

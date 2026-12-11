@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leaf Logger</title>
+<style>
+  :root { --bg: #f6f7f8; --card: #fff; --fg: #1d2125; --muted: #6b7280; --ok: #15803d; --warn: #b45309; --bad: #b91c1c; --line: #e5e7eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111315; --card: #1b1e21; --fg: #e8eaed; --muted: #9aa0a6; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --line: #2c3035; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 4px 0 2px; }
+  .sub { color: var(--muted); margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 3px 0; vertical-align: top; }
+  td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .ids { font: 12px/1.5 ui-monospace, monospace; word-break: break-all; color: var(--muted); }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Leaf Logger</h1>
+  <div class="sub" id="age">Loading…</div>
+  <div class="grid" id="cards"></div>
+  <p class="sub">Updates every 10 s. Raw data: <a href="/api/live">/api/live</a>, <a href="/api/status">/api/status</a>.</p>
+</main>
+<script>
+const f = (v, d = 0, u = '') => (v === null || v === undefined || Number.isNaN(v)) ? '–' : (typeof v === 'number' ? v.toFixed(d) : v) + u;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const card = (title, rows, extra = '') =>
+  `<section><h2>${title}</h2><table>${rows.map(([k, v, c]) => `<tr><td>${k}</td><td class="${c || ''}">${esc(v)}</td></tr>`).join('')}</table>${extra}</section>`;
+const ago = (s) => s < 90 ? `${s} s` : s < 5400 ? `${Math.round(s / 60)} min` : s < 172800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} days`;
+
+async function load() {
+  let r;
+  try {
+    const res = await fetch('/api/live', { cache: 'no-store' });
+    r = await res.json();
+    if (!res.ok) throw new Error(r.error || res.status);
+  } catch (e) {
+    document.getElementById('age').textContent = 'No reports yet (' + e.message + ')';
+    return;
+  }
+  const g = r.gps || {}, c = r.can || {};
+  const fresh = r.age_s < 90;
+  document.getElementById('age').innerHTML =
+    `<span class="${fresh ? 'ok' : 'warn'}">${fresh ? 'Online' : 'Offline'}</span> · last report ${ago(r.age_s)} ago · firmware ${esc(r.fw || '?')}`;
+  document.getElementById('cards').innerHTML = [
+    card('GPS', [
+      ['Status', g.status || '–', g.fix ? 'ok' : g.found ? 'warn' : 'bad'],
+      ['Satellites', f(g.sats)], ['HDOP', f(g.hdop, 1)],
+      ['Latitude', f(g.lat, 6)], ['Longitude', f(g.lon, 6)], ['Altitude', f(g.alt, 1, ' m')],
+      ['Speed', f(g.speed, 1, ' km/h')], ['Course', f(g.course, 0, '°')], ['UTC', g.utc || '–'],
+      ['GPS TX pin / baud', g.found ? `G${g.rx_pin} / ${g.baud}` : '–'],
+      ['Sentences / bad', `${f(g.sentences)} / ${f(g.bad)}`],
+    ]),
+    card('CAN (Car-CAN, listen-only)', [
+      ['Status', c.active ? 'receiving' : c.frames ? 'quiet' : 'no frames yet', c.active ? 'ok' : 'warn'],
+      ['Frames/s', f(c.fps)], ['Frames total', f(c.frames)], ['IDs seen', f(c.ids_seen)],
+      ['Motor speed (0x176, unverified)', f(c.rpm, 0, ' rpm')], ['Motor power (0x260, unverified)', f(c.kw, 2, ' kW')],
+    ], c.ids && c.ids.length ? `<div class="ids">${c.ids.map(esc).join(' ')}</div>` : ''),
+    card('Device', [
+      ['Uptime', f(r.uptime_s != null ? r.uptime_s / 60 : null, 0, ' min')], ['Wi-Fi', f(r.rssi, 0, ' dBm')],
+      ['Last restart', r.reset || '–'], ['Free memory', f(r.heap != null ? r.heap / 1024 : null, 0, ' KB')],
+      ['Reports sent / failed', `${f(r.posts_ok)} / ${f(r.posts_fail)}`],
+    ]),
+  ].join('');
+}
+load();
+setInterval(load, 10000);
+</script>
+</body>
+</html>

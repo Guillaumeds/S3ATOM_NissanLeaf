@@ -1,0 +1,110 @@
+// Status report for the cloud site (leaf.briefbudget.com/api/ingest), sent every 30 s while on Wi-Fi.
+// JSON built by hand: numbers that aren't known yet (NaN) go out as null.
+#pragma once
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include "esp_heap_caps.h"
+#include "esp_system.h"
+#include "leaf_can.h"
+#include "leaf_gps.h"
+
+namespace leaf_status {
+
+static uint32_t posts_ok = 0, posts_fail = 0;
+
+static void num_(std::string &s, const char *key, double v, int decimals) {
+  char b[48];
+  if (std::isnan(v)) snprintf(b, sizeof(b), "\"%s\":null,", key);
+  else snprintf(b, sizeof(b), "\"%s\":%.*f,", key, decimals, v);
+  s += b;
+}
+
+static void str_(std::string &s, const char *key, const char *v) {
+  s += '"'; s += key; s += "\":\"";
+  for (const char *p = v; *p; p++) {
+    if (*p == '"' || *p == '\\') s += '\\';
+    if ((unsigned char) *p >= 0x20) s += *p;
+  }
+  s += "\",";
+}
+
+static void end_(std::string &s, char close) {
+  if (!s.empty() && s.back() == ',') s.back() = close;
+  else s += close;
+  s += ',';
+}
+
+static const char *reset_reason_() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "power on";
+    case ESP_RST_SW: return "software (update or restart button)";
+    case ESP_RST_PANIC: return "crash";
+    case ESP_RST_INT_WDT: return "interrupt watchdog";
+    case ESP_RST_TASK_WDT: return "task watchdog";
+    case ESP_RST_WDT: return "watchdog";
+    case ESP_RST_BROWNOUT: return "brownout (power dip)";
+    case ESP_RST_DEEPSLEEP: return "deep sleep";
+    case ESP_RST_EXT: return "reset button";
+    default: return "other";
+  }
+}
+
+static std::string json(const char *device, const char *fw, float rssi) {
+  using namespace leaf_gps;
+  std::string s;
+  s.reserve(1600);
+  s += '{';
+  str_(s, "device", device);
+  str_(s, "fw", fw);
+  num_(s, "uptime_s", esphome::millis() / 1000.0, 0);
+  num_(s, "rssi", rssi, 0);
+  num_(s, "heap", heap_caps_get_free_size(MALLOC_CAP_INTERNAL), 0);
+  str_(s, "reset", reset_reason_());
+  num_(s, "posts_ok", posts_ok, 0);
+  num_(s, "posts_fail", posts_fail, 0);
+
+  bool fix = has_fix();
+  s += "\"gps\":{";
+  str_(s, "status", status());
+  s += found ? "\"found\":true," : "\"found\":false,";
+  s += fix ? "\"fix\":true," : "\"fix\":false,";
+  num_(s, "rx_pin", found ? rx_pin : NAN, 0);
+  num_(s, "baud", found ? baud : NAN, 0);
+  num_(s, "sentences", sentences, 0);
+  num_(s, "bad", bad_checksums, 0);
+  num_(s, "sats", sats, 0);
+  num_(s, "fix_quality", fix_quality, 0);
+  num_(s, "hdop", hdop, 1);
+  num_(s, "lat", fix ? lat : NAN, 6);
+  num_(s, "lon", fix ? lon : NAN, 6);
+  num_(s, "alt", fix ? alt_m : NAN, 1);
+  num_(s, "speed", fix ? speed_kmh : NAN, 1);
+  num_(s, "course", fix ? course_deg : NAN, 0);
+  str_(s, "utc", utc_text);
+  end_(s, '}');
+
+  s += "\"can\":{";
+  s += leaf_can::active() ? "\"active\":true," : "\"active\":false,";
+  num_(s, "frames", leaf_can::frames, 0);
+  num_(s, "fps", leaf_can::frames_per_s, 0);
+  num_(s, "ids_seen", leaf_can::ids_seen, 0);
+  num_(s, "rpm", leaf_can::motor_rpm, 0);
+  num_(s, "kw", leaf_can::motor_kw, 2);
+  s += "\"ids\":[";
+  int n = 0;
+  for (int id = 0; id < 2048 && n < 300; id++)
+    if (leaf_can::seen_std.test(id)) {
+      char b[10];
+      snprintf(b, sizeof(b), "\"%03X\",", id);
+      s += b;
+      n++;
+    }
+  end_(s, ']');
+  end_(s, '}');
+  end_(s, '}');
+  s.pop_back();  // trailing comma after the outer object
+  return s;
+}
+
+}  // namespace leaf_status

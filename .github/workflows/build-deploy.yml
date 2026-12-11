@@ -106,3 +106,55 @@ jobs:
           git add -A
           git commit -q -m "Publish ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+
+  worker-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Worker tests
+        working-directory: worker
+        run: npm test
+
+  # Cloud status site leaf.briefbudget.com: Worker + D1 database "leaf-logger", both created on the first run.
+  # Needs the CLOUDFLARE_API_TOKEN repository secret (Workers, D1, and the briefbudget.com zone).
+  cloudflare:
+    needs: worker-test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - name: Check Cloudflare token
+        id: gate
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN not set; leaf.briefbudget.com was not deployed."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else echo "go=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.go == 'true'
+        with:
+          node-version: 22
+      - name: Create D1 database if missing
+        if: steps.gate.outputs.go == 'true'
+        working-directory: worker
+        run: |
+          W="npx --yes wrangler@4"
+          find_id() { $W d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s.slice(s.indexOf("[")));const d=j.find(x=>x.name==="leaf-logger");console.log(d?d.uuid:"")})'; }
+          ID=$(find_id)
+          if [ -z "$ID" ]; then $W d1 create leaf-logger; ID=$(find_id); fi
+          [ -n "$ID" ] || { echo "::error::Could not find or create the D1 database"; exit 1; }
+          sed -i "s/__D1_ID__/$ID/" wrangler.toml
+      - name: Apply D1 migrations
+        if: steps.gate.outputs.go == 'true'
+        working-directory: worker
+        run: npx --yes wrangler@4 d1 migrations apply leaf-logger --remote
+      - name: Deploy Worker
+        if: steps.gate.outputs.go == 'true'
+        working-directory: worker
+        run: npx --yes wrangler@4 deploy
