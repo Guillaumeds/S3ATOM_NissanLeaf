@@ -26,7 +26,8 @@ outputs on one ESP32 pin corrupt both. Only 5 V and GND could be shared. A hub o
 
 - **`BUS_OUT_EN` = 0 (AW9523 at I2C 0x58, internal bus G12/G11):** the Grove 5 V rail (`BUS_OUT`) is joined
   to the USB/PMU 5 V rail through U19. On USB, the Grove ports get 5 V (680 mA max). The DIN Base feeds the
-  CS3 the same way, from 12 V. Default; works with either power source.
+  CS3 the same way, from 12 V. Works with either power source; the firmware will set it explicitly
+  (the AW9523 power-on state is not confirmed).
 - **`BUS_OUT_EN` = 1:** the Grove ports are fed instead from the SY7088 boost converter (U14, `BOOST_EN`),
   which runs off the AXP2101 system rail (live on USB power too), and the Grove rail no longer feeds the CS3.
   This is what M5Unified's `setExtOutput(true)` does. Fine on USB power; wrong with a DIN Base, which powers
