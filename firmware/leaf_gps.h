@@ -29,6 +29,17 @@ static int sats = 0, fix_quality = 0;        // GGA fix quality: 0 none, 1 GPS, 
 static uint32_t last_fix_ms = 0, sentences = 0, bad_checksums = 0;
 static char utc_text[24] = "";               // "2026-12-11 12:34:56" from RMC
 
+// ---- signal strength, from GSV (satellites in view): one entry per constellation + satellite number,
+// keeping the strongest signal (the AT6668 is dual-band, so a satellite can be listed once per band).
+// Entries not refreshed for 4 s drop out.
+struct Sat { uint16_t talker; uint16_t prn; uint8_t snr; uint32_t ms; };
+static const int MAX_SATS = 64;
+static Sat sat_table[MAX_SATS];
+static int sat_count = 0;
+static int tracked = 0;          // satellites with a signal (C/N0 > 0)
+static float snr_best4 = NAN;    // mean C/N0 of the 4 strongest, dB-Hz
+static uint8_t snr_sorted[MAX_SATS];  // strongest first, `tracked` of them
+
 // ---- internals
 static bool driver_ok = false, found = false;
 static int probe_step = 0, probe_good = 0;
@@ -103,6 +114,25 @@ static void parse_(char *s) {
       lon = nmea_deg_(f[4], f[5]);
       last_fix_ms = esphome::millis();
     }
+  } else if (strcmp(type, "GSV") == 0 && n >= 8) {
+    uint16_t talker = ((uint8_t) f[0][0] << 8) | (uint8_t) f[0][1];
+    uint32_t now = esphome::millis();
+    for (int j = 0; 7 + 4 * j < n; j++) {
+      if (*f[4 + 4 * j] == '\0' || *f[7 + 4 * j] == '\0') continue;
+      uint16_t prn = (uint16_t) atoi(f[4 + 4 * j]);
+      int snr = atoi(f[7 + 4 * j]);
+      if (snr <= 0 || snr > 99) continue;
+      int k = 0;
+      while (k < sat_count && !(sat_table[k].talker == talker && sat_table[k].prn == prn)) k++;
+      if (k == sat_count) {
+        if (sat_count == MAX_SATS) continue;
+        sat_count++;
+        sat_table[k] = {talker, prn, 0, 0};
+      }
+      // same satellite on a second band within the same second: keep the stronger one
+      if (now - sat_table[k].ms > 500 || snr > sat_table[k].snr) sat_table[k].snr = (uint8_t) snr;
+      sat_table[k].ms = now;
+    }
   } else if (strcmp(type, "RMC") == 0 && n >= 10) {
     bool valid = f[2][0] == 'A';
     if (valid) {
@@ -165,6 +195,37 @@ static void poll() {
       if (probe_step == 0) ESP_LOGW(TAG, "No GPS data on G18 or G17 yet (wiring? power?), still looking");
     }
   }
+}
+
+// Drop stale satellites and recompute the strength figures. Call about once a second.
+static void update_signal() {
+  uint32_t now = esphome::millis();
+  int w = 0;
+  for (int k = 0; k < sat_count; k++)
+    if (now - sat_table[k].ms < 4000) sat_table[w++] = sat_table[k];
+  sat_count = w;
+  tracked = 0;
+  for (int k = 0; k < sat_count; k++) snr_sorted[tracked++] = sat_table[k].snr;
+  // insertion sort, strongest first (at most 64)
+  for (int i = 1; i < tracked; i++) {
+    uint8_t v = snr_sorted[i];
+    int j = i - 1;
+    while (j >= 0 && snr_sorted[j] < v) { snr_sorted[j + 1] = snr_sorted[j]; j--; }
+    snr_sorted[j + 1] = v;
+  }
+  if (tracked == 0) { snr_best4 = NAN; return; }
+  int m = tracked < 4 ? tracked : 4;
+  float sum = 0;
+  for (int i = 0; i < m; i++) sum += snr_sorted[i];
+  snr_best4 = sum / m;
+}
+
+// 0 = none, 1 = weak, 2 = fair, 3 = good. Needs 4 satellites with a signal to be better than weak.
+static int signal_rating() {
+  if (tracked == 0 || std::isnan(snr_best4)) return 0;
+  if (tracked < 4 || snr_best4 < 30) return 1;
+  if (snr_best4 < 35) return 2;
+  return 3;
 }
 
 static bool has_fix() { return found && last_fix_ms != 0 && esphome::millis() - last_fix_ms < 5000; }

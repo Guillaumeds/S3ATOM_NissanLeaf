@@ -81,6 +81,15 @@ static std::string json(const char *device, const char *fw, float rssi, bool w22
   num_(s, "sats", sats, 0);
   num_(s, "fix_quality", fix_quality, 0);
   num_(s, "hdop", hdop, 1);
+  num_(s, "tracked", tracked, 0);
+  num_(s, "snr_best4", snr_best4, 1);
+  s += "\"snr\":[";
+  for (int i = 0; i < tracked; i++) {
+    char b[8];
+    snprintf(b, sizeof(b), "%u,", (unsigned) snr_sorted[i]);
+    s += b;
+  }
+  end_(s, ']');
   num_(s, "lat", fix ? lat : NAN, 6);
   num_(s, "lon", fix ? lon : NAN, 6);
   num_(s, "alt", fix ? alt_m : NAN, 1);

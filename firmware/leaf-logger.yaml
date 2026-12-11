@@ -142,48 +142,67 @@ display:
     update_interval: 250ms
     lambda: |-
       auto white = Color(255, 255, 255);
-      it.fill(Color(0, 0, 0));
-      it.print(8, 4, id(font_big), white, "Leaf Logger");
-      it.printf(312, 10, id(font_small), id(c_grey), TextAlign::TOP_RIGHT, "%s", "${fw_version}");
-      int y = 44;
-      const int dy = 26;
+      auto black = Color(0, 0, 0);
+      it.fill(black);
+      it.print(8, 2, id(font_big), white, "Leaf Logger");
+      it.printf(312, 8, id(font_small), id(c_grey), TextAlign::TOP_RIGHT, "%s", "${fw_version}");
+      int y = 36;
+      const int dy = 22;
       if (wifi::global_wifi_component->is_connected())
-        it.printf(8, y, id(font_small), id(c_ok), "Wi-Fi: %s  %s", id(wifi_ssid).state.c_str(), id(wifi_ip).state.c_str());
+        it.printf(8, y, id(font_small), id(c_ok), "Wi-Fi %s  %s", id(wifi_ssid).state.c_str(), id(wifi_ip).state.c_str());
       else
         it.print(8, y, id(font_small), id(c_warn), "Wi-Fi: not connected");
       y += dy;
       bool g5 = strcmp(leaf_power::grove_status, "on") == 0;
       it.printf(8, y, id(font_small), g5 ? id(c_ok) : id(c_bad), "Grove 5V: %s", leaf_power::grove_status);
       y += dy;
-      it.printf(8, y, id(font_small), leaf_gps::has_fix() ? id(c_ok) : leaf_gps::found ? id(c_warn) : id(c_bad),
-                "GPS: %s", leaf_gps::status());
-      y += dy;
-      if (leaf_gps::has_fix())
-        it.printf(8, y, id(font_small), white, "%.5f, %.5f  %.0f km/h", leaf_gps::lat, leaf_gps::lon,
-                  std::isnan(leaf_gps::speed_kmh) ? 0.0f : leaf_gps::speed_kmh);
-      y += dy;
-      it.printf(8, y, id(font_small), leaf_can::active() ? id(c_ok) : id(c_warn), "CAN: %s, %.0f frames/s, %u IDs",
+      it.printf(8, y, id(font_small), leaf_can::active() ? id(c_ok) : id(c_warn), "CAN: %s, %.0f/s, %u IDs",
                 leaf_can::active() ? "receiving" : (leaf_can::frames ? "quiet" : "no frames yet"),
                 leaf_can::frames_per_s, (unsigned) leaf_can::ids_seen);
       y += dy;
-      it.printf(8, y, id(font_small), white, "Cloud reports: %u sent, %u failed", (unsigned) leaf_status::posts_ok,
+      it.printf(8, y, id(font_small), id(c_grey), "Cloud: %u sent, %u failed", (unsigned) leaf_status::posts_ok,
                 (unsigned) leaf_status::posts_fail);
 
-      // Wire test strip: three boxes, green while that hole's wire is connected to the probe.
+      // ---- GPS signal panel: colour band, numbers, one bar per satellite (strongest first)
+      int r = leaf_gps::signal_rating();
+      Color band = r == 3 ? id(c_ok) : r == 2 ? id(c_warn) : id(c_bad);
+      const char *word = r == 3 ? "GOOD" : r == 2 ? "FAIR" : r == 1 ? "WEAK" : (leaf_gps::found ? "NO SIGNAL" : "NO GPS");
+      it.filled_rectangle(0, 128, 320, 30, band);
+      if (std::isnan(leaf_gps::snr_best4))
+        it.printf(8, 131, id(font_big), black, "GPS %s", word);
+      else
+        it.printf(8, 131, id(font_big), black, "GPS %s  %.0f dB", word, leaf_gps::snr_best4);
+      it.printf(312, 135, id(font_small), black, TextAlign::TOP_RIGHT, "%s", leaf_gps::has_fix() ? "FIX" : "no fix");
+      it.printf(8, 162, id(font_small), white, "%d used / %d heard   HDOP %s", leaf_gps::sats, leaf_gps::tracked,
+                std::isnan(leaf_gps::hdop) || leaf_gps::hdop > 50 ? "-" : str_sprintf("%.1f", leaf_gps::hdop).c_str());
       {
-        const char *label[3] = {"22 RED", "24 YELLOW", "26 3RD"};
-        bool on[3] = {id(wire_a).state, id(wire_b).state, id(wire_c).state};
-        bool any = on[0] || on[1] || on[2];
-        if (any) it.filled_rectangle(0, 150, 320, 90, Color(0, 0, 0));
-        for (int i = 0; i < 3; i++) {
-          int x = 4 + i * 106, top = any ? 160 : 206, h = any ? 76 : 30;
-          if (on[i]) it.filled_rectangle(x, top, 100, h, id(c_ok));
-          else it.rectangle(x, top, 100, h, id(c_grey));
-          it.print(x + 50, top + h / 2, any ? id(font_big) : id(font_small), on[i] ? Color(0, 0, 0) : id(c_grey),
-                   TextAlign::CENTER, label[i]);
+        const int base = 238, hmax = 50, n = leaf_gps::tracked < 16 ? leaf_gps::tracked : 16;
+        for (int i = 0; i < n; i++) {
+          int v = leaf_gps::snr_sorted[i];
+          int h = v * hmax / 50;
+          if (h > hmax) h = hmax;
+          if (h < 2) h = 2;
+          Color c = v >= 35 ? id(c_ok) : v >= 30 ? id(c_warn) : id(c_bad);
+          it.filled_rectangle(i * 20 + 1, base - h, 18, h, c);
         }
+        it.line(0, base - 35 * hmax / 50, 319, base - 35 * hmax / 50, id(c_grey));  // 35 dB "good" line
       }
 
+      // ---- wire tester overlay, only while a test hole is connected
+      {
+        const char *label[3] = {"22", "24", "26"};
+        bool on[3] = {id(wire_a).state, id(wire_b).state, id(wire_c).state};
+        if (on[0] || on[1] || on[2]) {
+          it.filled_rectangle(0, 128, 320, 112, black);
+          it.print(160, 132, id(font_small), white, TextAlign::TOP_CENTER, "WIRE TEST");
+          for (int i = 0; i < 3; i++) {
+            int x = 4 + i * 106;
+            if (on[i]) it.filled_rectangle(x, 160, 100, 76, id(c_ok));
+            else it.rectangle(x, 160, 100, 76, id(c_grey));
+            it.print(x + 50, 198, id(font_big), on[i] ? black : id(c_grey), TextAlign::CENTER, label[i]);
+          }
+        }
+      }
 # Status page on the home Wi-Fi: http://leaf-logger.local/
 web_server:
   port: 80
@@ -214,7 +233,9 @@ interval:
       - lambda: leaf_gps::poll();
   - interval: 1s
     then:
-      - lambda: leaf_can::tick();
+      - lambda: |-
+          leaf_can::tick();
+          leaf_gps::update_signal();
   - interval: 30s
     then:
       - if:
