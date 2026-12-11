@@ -20,8 +20,14 @@
 | GPS yellow + white | The **two holes of the middle column** of the 2 × 15 M5-Bus header (8th from either end): pins 15 (G18) and 16 (G17) | Either way round: the firmware listens on both pins first, takes the one carrying NMEA as RX and only then drives the other as TX |
 
 Why the middle column: pin n sits in column (n+1)/2, so pins 15 and 16 are column 8 of 15, the same from either
-end. Turning the board round only swaps 15 and 16. The drawings (docs pinmap, dimension drawing) show no pin-1
-mark on the part itself, and the owner has no meter, so the firmware resolves the swap instead.
+end. Turning the board round only swaps 15 and 16.
+
+Which hole is which: seen from the bottom with the Port A / USB-C side at the bottom edge (header across the top),
+**pin 1 is the right-hand end of the outer row**. Odd pins run along the outer row (nearer the edge), even pins
+along the inner row. So pin 15 (G18, GPS white) = outer row, middle; pin 16 (G17, GPS yellow) = inner row, middle.
+Sources: M5Stack's photo of an opened CoreS3 with the pin-label sticker (header left, Port A right, GND ×3 at the
+top of the outer row), and the docs pinmap (bottom view, pin 1 top) matched to the K128-SE bottom product photo.
+Both agree. The firmware still listens on both pins before driving either, in case of a swap.
 
 ## CS3 ports (for reference)
 
