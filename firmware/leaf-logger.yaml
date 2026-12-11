@@ -49,26 +49,6 @@ esphome:
         - lambda: |-
             leaf_power::power_up_base(id(bus_int));
             leaf_carlog::setup();
-    # Car Wi-Fi extender (spare AtomS3 running ESP32 NAT Router, network "ESP32_NAT_Router"): tried first,
-    # the home network saved at install is the fallback. That saved network replaces any `networks:` list
-    # in this file (and adding one would change the key it is saved under), so the list is rebuilt right
-    # after the Wi-Fi component has loaded it (setup priority 250) and before its first scan is handled.
-    # The extender password is in the public code on purpose (owner's choice, 11 Dec 2026).
-    - priority: 249
-      then:
-        - lambda: |-
-            auto *w = wifi::global_wifi_component;
-            wifi::WiFiAP home = w->get_sta();
-            if (home.get_ssid().empty() || home.get_ssid() == "ESP32_NAT_Router") return;
-            wifi::WiFiAP ext;
-            ext.set_ssid("ESP32_NAT_Router");
-            ext.set_password("deswardt1234");
-            ext.set_priority(10);
-            w->clear_sta();
-            w->init_sta(2);
-            w->add_sta(ext);
-            w->add_sta(home);
-            ESP_LOGI("wifi_ext", "Networks: car extender first, then the saved home network");
     # The Grove 5 V a little later, once the screen shows something: if switching it on ever cuts the
     # power, the screen lights and then goes dark, and the firmware isn't yet marked good (that takes
     # 1 minute of running), so the next start goes back to the previous firmware.
@@ -107,6 +87,12 @@ logger:
 # No Wi-Fi credentials are compiled in. Set them once from the install page (Improv over USB)
 # or by joining the fallback hotspot and using the captive portal.
 wifi:
+  # Only network: the car Wi-Fi extender (spare AtomS3 running ESP32 NAT Router), owner's choice 11 Dec 2026.
+  # A home network saved through the setup hotspot still works until the next firmware update replaces it.
+  # The password is in the public code on purpose (owner's choice).
+  networks:
+    - ssid: "ESP32_NAT_Router"
+      password: "deswardt1234"
   # The car is often out of range: never reboot just because Wi-Fi is gone (the default reboots after 15 min)
   reboot_timeout: 0s
   ap:
