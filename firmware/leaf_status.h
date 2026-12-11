@@ -52,7 +52,7 @@ static const char *reset_reason_() {
 }
 
 static std::string json(const char *device, const char *fw, float rssi, bool w22 = false, bool w24 = false,
-                        bool w26 = false) {
+                        bool w26 = false, const char *ssid = "") {
   using namespace leaf_gps;
   std::string s;
   s.reserve(1600);
@@ -61,6 +61,7 @@ static std::string json(const char *device, const char *fw, float rssi, bool w22
   str_(s, "fw", fw);
   num_(s, "uptime_s", esphome::millis() / 1000.0, 0);
   num_(s, "rssi", rssi, 0);
+  str_(s, "net", ssid);  // "extender" or "home" (not the network name: the status page is public)
   num_(s, "heap", heap_caps_get_free_size(MALLOC_CAP_INTERNAL), 0);
   str_(s, "reset", reset_reason_());
   num_(s, "posts_ok", posts_ok, 0);
