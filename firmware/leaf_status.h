@@ -111,6 +111,8 @@ static std::string json(const char *device, const char *fw, float rssi, bool w22
   num_(s, "ids_seen", leaf_can::ids_seen, 0);
   num_(s, "rpm", leaf_can::motor_rpm, 0);
   num_(s, "kw", leaf_can::motor_kw, 2);
+  num_(s, "climate_kw", leaf_can::climate_kw, 2);
+  num_(s, "batt_kw", esphome::millis() - leaf_log::batt_ms < 3000 ? (double) leaf_log::batt_kw : NAN, 2);
   s += "\"ids\":[";
   int n = 0;
   for (int id = 0; id < 2048 && n < 300; id++)

@@ -231,6 +231,11 @@ static uint8_t lbc_data_[N_GROUPS][256];
 static uint16_t lbc_len_[N_GROUPS];
 static volatile uint32_t lbc_ok = 0, lbc_timeout = 0, lbc_neg = 0, lbc_tx_fail = 0;
 static volatile bool poll_on = false, poll_stopped = false;
+// whole-car battery power from group 1 (kW, + = taken from the battery), and when it was measured.
+// Current: bytes 2-5 of the answer, signed big-endian, 1/1024 A (- = discharge); voltage: bytes 20-21,
+// 1/100 V. Checked on this car: parked with the heater on full it matched the heater's own reading.
+static volatile float batt_kw = NAN;
+static volatile uint32_t batt_ms = 0;
 static char poll_why[48] = "";
 
 static int poll_cur_ = -1;            // group index waiting for an answer, -1 = none
@@ -256,6 +261,13 @@ static void poll_done_(bool ok) {
     memcpy(lbc_data_[poll_cur_], rx_buf_, n);
     lbc_len_[poll_cur_] = n;
     portEXIT_CRITICAL(&mux_);
+    if (poll_groups_[poll_cur_].grp == 0x01 && n >= 22 && rx_buf_[0] == 0x61 && rx_buf_[1] == 0x01) {
+      int32_t amps = (int32_t) (((uint32_t) rx_buf_[2] << 24) | ((uint32_t) rx_buf_[3] << 16) |
+                                ((uint32_t) rx_buf_[4] << 8) | rx_buf_[5]);
+      float volts = ((rx_buf_[20] << 8) | rx_buf_[21]) / 100.0f;
+      batt_kw = -volts * (amps / 1024.0f) / 1000.0f;
+      batt_ms = esphome::millis();
+    }
     lbc_ok = lbc_ok + 1;
   }
   poll_cur_ = -1;

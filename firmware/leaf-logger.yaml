@@ -157,7 +157,7 @@ font:
   - file: "gfonts://Roboto@700"
     id: font_huge
     size: 56
-    glyphs: "0123456789-"
+    glyphs: "0123456789-."
 
 color:
   - id: c_ok
@@ -217,14 +217,54 @@ display:
                   leaf_can::active() ? "receiving" : (leaf_can::frames ? "quiet" : "no frames yet"),
                   leaf_can::frames_per_s, (unsigned) leaf_can::ids_seen);
       y += dy;
+      // while the car is on, the bottom half shows the heater, so the GPS gets this one line instead
+      const bool car_on = leaf_can::active();
+      int r = leaf_gps::signal_rating();
       if (strcmp(leaf_power::grove_status, "on") != 0)
         it.printf(8, y, id(font_small), id(c_bad), "Grove 5V: %s (CAN and GPS unpowered)", leaf_power::grove_status);
+      else if (car_on)
+        it.printf(8, y, id(font_small), r == 3 ? id(c_ok) : r == 2 ? id(c_warn) : id(c_bad), "GPS: %s, %d satellites, %s dB",
+                  leaf_gps::has_fix() ? "fix" : "no fix", leaf_gps::sats,
+                  std::isnan(leaf_gps::snr_avg10) ? "-" : str_sprintf("%.0f", leaf_gps::snr_avg10).c_str());
       else
         it.printf(8, y, id(font_small), id(c_grey), "Cloud: %u sent, %u failed", (unsigned) leaf_status::posts_ok,
                   (unsigned) leaf_status::posts_fail);
 
+      if (car_on) {
+        // ---- heater panel (car on). The car reports the climate system's power (heater + air con);
+        // rear window, seat heaters, lights, wipers and radio aren't reported one by one, only their
+        // total, which shows while parked (whole-car battery power minus heater).
+        float hk = leaf_can::climate_kw;
+        bool hv = !std::isnan(hk);
+        bool hon = hv && hk >= 0.25f;
+        Color band = !hon ? Color(64, 64, 64) : hk <= 1.0f ? id(c_ok) : hk <= 3.0f ? id(c_warn) : id(c_bad);
+        Color fg = hon ? black : white;
+        it.filled_rectangle(0, 128, 320, 58, band);
+        if (hv) it.printf(8, 157, id(font_huge), fg, TextAlign::CENTER_LEFT, "%.1f", hk);
+        else it.print(8, 157, id(font_huge), fg, TextAlign::CENTER_LEFT, "-");
+        it.print(hv && hk >= 10 ? 140 : 112, 166, id(font_small), fg, "kW");
+        it.print(312, 132, id(font_big), fg, TextAlign::TOP_RIGHT, "HEATER");
+        it.print(312, 162, id(font_small), fg, TextAlign::TOP_RIGHT,
+                 !hv ? "no reading" : !hon ? "off" : hk <= 1.0f ? "low" : hk <= 3.0f ? "medium" : "high");
+        // In range: the car uses about 0.15 kWh per km (measured 12 Dec 2026 at 50-70 km/h), so the
+        // heater costs 1 km of range every 9 / kW minutes.
+        if (hon) {
+          float m = 9.0f / hk;
+          std::string ms = m < 10 && fabsf(m - roundf(m)) >= 0.05f ? str_sprintf("%.1f", m) : str_sprintf("%.0f", m);
+          it.printf(8, 192, id(font_small), white, "Uses 1 km of range every %s min", ms.c_str());
+        } else if (hv) {
+          it.print(8, 192, id(font_small), id(c_grey), "Heater off: no range used");
+        }
+        bool fresh = !std::isnan(leaf_log::batt_kw) && millis() - leaf_log::batt_ms < 3000;
+        float mk = leaf_can::motor_kw, sp = leaf_gps::speed_kmh;
+        bool parked = (std::isnan(mk) || fabsf(mk) < 0.1f) && (std::isnan(sp) || sp < 2);
+        if (fresh && parked)
+          it.printf(8, 216, id(font_small), id(c_grey), "Lights, radio, demist etc: %.1f kW",
+                    std::max(0.0f, leaf_log::batt_kw - (hv ? hk : 0.0f)));
+        else if (fresh)
+          it.printf(8, 216, id(font_small), id(c_grey), "Whole car now: %.1f kW", (float) leaf_log::batt_kw);
+      } else {
       // ---- GPS signal panel: colour band, numbers, one bar per satellite (strongest first)
-      int r = leaf_gps::signal_rating();
       Color band = r == 3 ? id(c_ok) : r == 2 ? id(c_warn) : id(c_bad);
       const char *word = r == 3 ? "GOOD" : r == 2 ? "FAIR" : r == 1 ? "WEAK" : (leaf_gps::found ? "NO SIGNAL" : "NO GPS");
       // band y128..186: big number = 10 s average of the 4 strongest satellites (dB-Hz)
@@ -251,6 +291,7 @@ display:
           it.filled_rectangle(i * 20 + 1, base - h, 18, h, c);
         }
         it.line(0, base - 35 * hmax / 50, 319, base - 35 * hmax / 50, id(c_grey));
+      }
       }
 
       // ---- wire tester overlay, only while a test hole is connected
