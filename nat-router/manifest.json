@@ -1,0 +1,16 @@
+{
+  "name": "ESP32 NAT Router (martin-ger) for AtomS3",
+  "version": "2.5.0",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        { "path": "https://raw.githubusercontent.com/martin-ger/esp32_nat_router/master/firmware_esp32s3/bootloader.bin", "offset": 0 },
+        { "path": "https://raw.githubusercontent.com/martin-ger/esp32_nat_router/master/firmware_esp32s3/partition-table.bin", "offset": 32768 },
+        { "path": "https://raw.githubusercontent.com/martin-ger/esp32_nat_router/master/firmware_esp32s3/ota_data_initial.bin", "offset": 61440 },
+        { "path": "https://raw.githubusercontent.com/martin-ger/esp32_nat_router/master/firmware_esp32s3/esp32_nat_router.bin", "offset": 131072 }
+      ]
+    }
+  ]
+}

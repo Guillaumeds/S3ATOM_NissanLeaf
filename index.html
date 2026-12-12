@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Install Leaf Logger firmware</title>
+  <!-- 10.5.x: talks to USB devices from Chrome on Android (WebUSB), not only from laptops. -->
+  <script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; color: #222; background: #fff; }
+    .btn { font: inherit; padding: .8rem 1.4rem; border: 0; border-radius: .5rem; background: #1f5fa8; color: #fff; cursor: pointer; }
+    .muted { color: #666; font-size: .9rem; }
+    code { background: #f2f2f2; padding: 0 .25rem; border-radius: .2rem; }
+    li { margin: .3rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Leaf Logger firmware</h1>
+  <p>For the M5Stack CoreS3 SE. Works from <strong>Chrome on an Android phone</strong> or Chrome/Edge on a laptop.
+     Connect the CoreS3 with a USB-C <strong>data</strong> cable (phone: a USB-C to USB-C cable, or an OTG adapter), then press the button.</p>
+  <esp-web-install-button manifest="firmware/manifest.json">
+    <button slot="activate" class="btn">Connect &amp; install</button>
+    <span slot="unsupported">This browser can't talk to USB devices. Use Chrome on Android, or Chrome or Edge on a laptop. Firefox and iPhone can't.</span>
+    <span slot="not-allowed">USB access needs this page to be opened over HTTPS.</span>
+  </esp-web-install-button>
+  <ol>
+    <li><strong>First, put the CoreS3 in download mode:</strong> hold the <em>RST</em> button on the underside for about 3 seconds until the green light inside comes on, then let go (the light goes out).</li>
+    <li>Press <em>Connect &amp; install</em>. Pick the device that appears (often "USB JTAG/serial debug unit"); on a phone, also allow Chrome to use it.</li>
+    <li>Choose <em>Install Leaf Logger</em> and allow it to erase the device. It takes about a minute.</li>
+    <li>When it finishes, press RST once (short press). If <em>Connect to Wi-Fi</em> is offered, enter your home Wi-Fi.
+        If not: on the phone, join the Wi-Fi network <code>Leaf-Logger-Setup</code> (password <code>leaf-setup</code>) and pick your home network on the page that opens.</li>
+    <li>Unplug. From now on updates arrive over Wi-Fi.</li>
+  </ol>
+  <p class="muted">The screen stays dark with this first firmware: that is expected.</p>
+  <p>Status page on the home Wi-Fi: <a href="http://leaf-logger.local/">http://leaf-logger.local/</a> (Android may need the IP address from your router instead).</p>
+  <p class="muted">Current build: <code id="ver">…</code> · <a href="firmware/leaf-logger.factory.bin">factory .bin</a> (for other flashing tools, offset 0x0)</p>
+  <script>
+    fetch("firmware/manifest.json", { cache: "no-store" }).then(r => r.json())
+      .then(m => document.getElementById("ver").textContent = m.version)
+      .catch(() => document.getElementById("ver").textContent = "not published yet");
+  </script>
+</body>
+</html>
