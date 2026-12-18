@@ -15,6 +15,10 @@ on:
       max:
         description: "Most files to decode in this run"
         default: "80"
+      redo:
+        description: "Decode every file again (after a decoder fix)"
+        type: boolean
+        default: false
 
 concurrency:
   group: decode-logs
@@ -43,4 +47,4 @@ jobs:
           sed -i "s/__D1_ID__/$ID/" wrangler.toml
       - name: Decode new log files
         if: env.CLOUDFLARE_API_TOKEN != ''
-        run: python3 tools/leafdb.py sync --max "${{ github.event.inputs.max || '80' }}"
+        run: python3 tools/leafdb.py sync --max "${{ github.event.inputs.max || '80' }}" ${{ github.event.inputs.redo == 'true' && '--redo' || '' }}

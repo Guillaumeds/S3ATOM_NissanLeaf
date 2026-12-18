@@ -15,7 +15,8 @@ d = leafdb.Decoder()
 d.frame(T, 0x385, bytes([0x1C, 0x04, 0x80, 97, 0x80, 0x80, 0, 0]))
 # BCM fault codes over UDS: request 19 02 FF, answer 59 02 FF + C1704 (failure type 00, status 2F)
 d.frame(T + 1, 0x745, bytes([0x03, 0x19, 0x02, 0xFF, 0, 0, 0, 0]))
-d.frame(T + 1, 0x765, bytes([0x07, 0x59, 0x02, 0xFF, 0x57, 0x04, 0x00, 0x2F]))
+d.frame(T + 1, 0x765, bytes([0x10, 0x0B, 0x59, 0x02, 0xFF, 0x57, 0x04, 0x00]))
+d.frame(T + 1, 0x765, bytes([0x21, 0x2F, 0x57, 0x05, 0x00, 0x40, 0, 0]))   # C1705 only "not tested yet": not a fault
 # LBC group 4 over ISO-TP multi-frame (first frame + one consecutive frame)
 d.frame(T + 2, 0x79B, bytes([0x02, 0x21, 0x04, 0, 0, 0, 0, 0]))
 d.frame(T + 2, 0x7BB, bytes([0x10, 0x0D, 0x61, 0x04, 0x02, 0x5C, 0x0B, 0x02]))
@@ -34,6 +35,7 @@ assert an['LBC 21 04'][1].startswith('6104025C0B'), an
 assert an['VCM 22 12 03'][1] == '7F2231', an
 assert an['BCM 19 02 FF'][0] == 1
 assert d.faults[('BCM', 'C1704')][0] == '002F', d.faults
+assert ('BCM', 'C1705') not in d.faults
 assert fr['0x385'][0] == 1
 
 # the SQL runs on SQLite (D1) and the views give the readings back

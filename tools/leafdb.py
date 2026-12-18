@@ -5,8 +5,9 @@
   python3 tools/leafdb.py decode FILE [...]    SQL for the minutes/faults of logger files (prints to stdout)
         [--device leaf-logger] [--log-id N] [--offset UNIX_MINUS_MS_S]
   python3 tools/leafdb.py show FILE            readings of one file, as text (no database)
-  python3 tools/leafdb.py sync [--max N]       decode every uploaded file not yet in D1 (needs wrangler + token;
-                                               run from the repo root, uses worker/wrangler.toml)
+  python3 tools/leafdb.py sync [--max N] [--redo]   decode every uploaded file not yet in D1 (needs wrangler +
+                                               token; uses worker/wrangler.toml). --redo: start again from the
+                                               first file (after a decoder fix)
   python3 tools/leafdb.py docs                 rewrite docs/reference/leaf-database.md
 
 What becomes a reading (a "key"):
@@ -360,6 +361,10 @@ class Decoder:
         for b1, b2, det in recs or []:
             if b1 == 0 and b2 == 0:
                 continue
+            # UDS status byte: 0x01 failing now, 0x04 pending, 0x08 confirmed (stored). Codes with only
+            # 0x10/0x40 ("not tested yet") are just ones the unit supports, not faults.
+            if a[0] == 0x59 and not det[1] & 0x0D:
+                continue
             k = (unit, dtc_name(b1, b2))
             f = self.faults.get(k)
             if f is None:
@@ -519,7 +524,9 @@ def fetch_log(log_id, key):
         return open(p, 'rb').read()
 
 
-def sync(max_files):
+def sync(max_files, redo=False):
+    if redo:  # decode every file again (after a decoder fix): minutes merge, faults are rebuilt
+        d1_file(['DELETE FROM faults;', 'DELETE FROM decoded_logs;'])
     todo = d1_query('SELECT l.id, l.device, l.boot_id, l.ts, l.r2_key FROM logs l LEFT JOIN decoded_logs d ON d.log_id = l.id '
                     f'WHERE d.log_id IS NULL ORDER BY l.id LIMIT {int(max_files)}')
     if not todo:
@@ -628,7 +635,8 @@ def main():
             for (u, c), v in sorted(dec.faults.items()):
                 print('fault', u, c, v)
     elif cmd == 'sync':
-        sync(int(opt('--max', '60')))
+        redo = '--redo' in a
+        sync(int(opt('--max', '60')), redo)
     elif cmd == 'docs':
         p = os.path.join(ROOT, 'docs', 'reference', 'leaf-database.md')
         open(p, 'w').write(docs() + '\n')
