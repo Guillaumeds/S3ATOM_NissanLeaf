@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Install Wi-Fi extender</title>
+  <!-- Same installer version as the Leaf Logger page: it works from Chrome on Android (WebUSB). -->
+  <script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; color: #222; background: #fff; }
+    .btn { font: inherit; padding: .8rem 1.4rem; border: 0; border-radius: .5rem; background: #1f5fa8; color: #fff; cursor: pointer; }
+    .muted { color: #666; font-size: .9rem; }
+    code { background: #f2f2f2; padding: 0 .25rem; border-radius: .2rem; }
+    li { margin: .3rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Wi-Fi extender for the car</h1>
+  <p>Puts <a href="https://github.com/martin-ger/esp32_nat_router">ESP32 NAT Router</a> (by martin-ger, v2.5.0, ESP32-S3 build)
+     on a spare M5Stack AtomS3, from Chrome on an Android phone.</p>
+  <esp-web-install-button manifest="manifest.json">
+    <button slot="activate" class="btn">Connect &amp; install</button>
+    <span slot="unsupported">This browser can't talk to USB devices. Use Chrome on Android, or Chrome or Edge on a laptop.</span>
+    <span slot="not-allowed">USB access needs this page to be opened over HTTPS.</span>
+  </esp-web-install-button>
+  <ol>
+    <li><strong>Download mode first:</strong> with the AtomS3 plugged into the phone, hold the button on its side for about
+        2 seconds until the small green light inside comes on, then let go.</li>
+    <li>Press <em>Connect &amp; install</em>, pick "USB JTAG/serial debug unit", press Connect, and allow Chrome to use it.</li>
+    <li>Choose <em>Install</em> and allow erasing. About a minute.</li>
+    <li>Unplug and plug back in. The screen stays dark: normal.</li>
+    <li>On the phone, join the open Wi-Fi <code>ESP32_NAT_Router</code>, open <code>http://192.168.4.1</code>,
+        enter your home Wi-Fi as the uplink (STA) and the same name and password for the access point (AP), then Save &amp; Reboot.</li>
+  </ol>
+  <p class="muted">The firmware files are fetched straight from the author's GitHub repository.</p>
+</body>
+</html>
