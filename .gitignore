@@ -4,3 +4,4 @@ firmware/secrets.yaml
 dist/
 __pycache__/
 docs/reference/pdf/
+data/leaf/local/

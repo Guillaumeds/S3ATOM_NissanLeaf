@@ -16,3 +16,4 @@
 - Same pattern as the biltong box (repo `Guillaumeds/AtomS3_BiltongBox`) and the oil monitor.
 - Setup and first install: `docs/SETUP.md`. Parts, ports, Grove power: `docs/hardware.md`.
 - Troubleshooting the car or the logger: start at `docs/reference/README.md` (warning lights, CAN signals confirmed on this car, hardware, manual links; `tools/fetch_manuals.sh` downloads the PDFs locally).
+- What's wrong where: `data/leaf/` (control units + CAN IDs, broadcast frames, fault codes) and `python3 tools/leafdiag.py LOG.BIN`; open-source Leaf code in `third_party/`; `tools/fetch_leaf_sources.sh` adds ~660 local-only fault titles.

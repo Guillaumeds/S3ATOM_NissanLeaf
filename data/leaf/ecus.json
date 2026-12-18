@@ -1,0 +1,35 @@
+{
+  "_about": "Diagnostic addresses of the Leaf's control units (request ID -> response ID, 11-bit CAN). 'status' is about THIS car (2010 ZE0, logger on OBD pins 6/14): confirmed = it answered us; unconfirmed = from open sources only. Never send anything but read requests (service 0x21 / 0x22 reads, DTC reads). Clearing codes (KWP 0x14 / UDS 0x14) or any write is out of scope.",
+  "_sources": {
+    "dala": "dalathegreat/leaf_can_bus_messages README, table 'What about active CAN-polling?' (generation-wide; ZE0-only: SHIFT) - third_party/leaf_can_bus_messages/README.md",
+    "ovms": "OVMS vehicle_nissanleaf (MIT) - third_party/ovms-vehicle_nissanleaf/src/vehicle_nissanleaf.cpp: BMS 0x79B/0x7BB, CHARGER(VCM) 0x797/0x79A, comment 'other pairs 743/763 744/764 745/765 784/78C 792/793 79D/7BD'",
+    "canair": "philipkocanda/canair (MIT), profiles/nissan-leaf-ze1-ev/ecus/*.yaml @60667d75: ZE1 (2018+) car, ECUs answered a UDS 10 01 probe in a 2026-10-21 discovery sweep; bus segments from the ZE1 service-manual block diagrams",
+    "this_car": "Logged by this project's logger, see docs/reference/leaf-can-this-car.md"
+  },
+  "ecus": [
+    {"name": "VCM", "desc": "Vehicle control module: drive system, charging control, gateway between EV-CAN and Car-CAN", "req": "0x797", "rsp": "0x79A", "bus": "EV-CAN + Car-CAN (gateway)", "protocol": "KWP2000/UDS mix: service 0x21 groups and 0x22 DIDs", "known_reads": ["22 12 03 quick-charge count", "22 12 05 slow-charge count", "22 11 83 12 V battery current", "21 81 VIN", "22 11 56 gear position"], "warning_lights": "EV system warning, turtle, ready, charge lamps (broadcast in 0x50D)", "status": "unconfirmed", "source": ["dala", "ovms"]},
+    {"name": "LBC", "desc": "Li-ion battery controller (BMS)", "req": "0x79B", "rsp": "0x7BB", "bus": "EV-CAN, reached through the gateway from OBD 6/14", "protocol": "KWP2000 service 0x21 groups 0x01-0x06 (ZE0)", "known_reads": ["21 01 current/voltage/SOC/Ah", "21 02 cell voltages", "21 03 min/max", "21 04 temperatures", "21 05", "21 06 shunts"], "status": "confirmed (answers on this car since 11 Dec 2026)", "source": ["dala", "ovms", "this_car"]},
+    {"name": "BCM", "desc": "Body control module; on the Leaf it also runs the TPMS (tyre pressures, low-pressure warning)", "req": "0x745", "rsp": "0x765", "bus": "Car-CAN", "protocol": "KWP2000 (canair: CONSULT III uses KWP service 0x30 on a ZE1; service 0x21 reads)", "known_reads": ["21 09 lever/stalk status (ZE1)"], "warning_lights": "tyre pressure (TPMS), lights, doors", "status": "unconfirmed", "source": ["dala", "ovms", "canair"]},
+    {"name": "METER", "desc": "Combination meter (both dashboard displays, master warning triangles)", "req": "0x743", "rsp": "0x763", "bus": "Car-CAN", "protocol": "service 0x22 DIDs on ZE1", "status": "unconfirmed", "source": ["dala", "ovms", "canair"]},
+    {"name": "HVAC", "desc": "A/C auto amp (climate control)", "req": "0x744", "rsp": "0x764", "bus": "EV-CAN (ZE1 diagrams)", "protocol": "KWP2000 service 0x21 (21 10 on ZE1)", "status": "unconfirmed", "source": ["dala", "ovms", "canair"]},
+    {"name": "ABS", "desc": "ABS / vehicle dynamics control", "req": "0x740", "rsp": "0x760", "bus": "Chassis-CAN on ZE1; on the ZE0 not known", "status": "unconfirmed", "source": ["dala", "canair"]},
+    {"name": "BRAKE", "desc": "Electrically driven intelligent brake unit", "req": "0x70E", "rsp": "0x70F", "bus": "Chassis-CAN on ZE1", "status": "unconfirmed", "source": ["dala", "canair"]},
+    {"name": "INVERTER", "desc": "Traction motor inverter (motor controller)", "req": "0x784", "rsp": "0x78C", "bus": "EV-CAN", "protocol": "service 0x22 DIDs (e.g. 22 12 25 motor torque on ZE1)", "status": "unconfirmed", "source": ["dala", "ovms", "canair"]},
+    {"name": "CHARGER", "desc": "On-board charger (ZE0: separate charger; ZE1: inside the PDM with the DC/DC)", "req": "0x792", "rsp": "0x793", "bus": "EV-CAN", "status": "unconfirmed", "source": ["dala", "ovms", "canair"]},
+    {"name": "SHIFT", "desc": "Shift (gear selector) control unit - ZE0 only per dalathegreat", "req": "0x79D", "rsp": "0x7BD", "bus": "EV-CAN", "status": "unconfirmed", "source": ["dala", "ovms"]},
+    {"name": "EPS", "desc": "Electric power steering", "req": "0x742", "rsp": "0x762", "bus": "EV-CAN / Chassis-CAN (ZE1)", "status": "unconfirmed", "source": ["dala", "canair"]},
+    {"name": "AIRBAG", "desc": "Airbag (SRS) control unit", "req": "0x752", "rsp": "0x772", "bus": "Car-CAN", "status": "unconfirmed", "source": ["dala", "canair"]},
+    {"name": "IPDM", "desc": "Intelligent power distribution module (fuses/relays, 12 V side)", "req": "0x74D", "rsp": "0x76D", "bus": "Car-CAN", "status": "unconfirmed", "source": ["dala", "canair"]},
+    {"name": "VSP", "desc": "Vehicle sound for pedestrians (approach sound)", "req": "0x73F", "rsp": "0x761", "bus": "Car-CAN", "status": "unconfirmed", "source": ["dala", "canair"]},
+    {"name": "TCU", "desc": "Telematics (CARWINGS) unit", "req": "0x746", "rsp": "0x783", "bus": "Car-CAN / AV-CAN", "status": "unconfirmed", "source": ["dala", "canair"]},
+    {"name": "MULTI_AV", "desc": "Navigation / audio unit", "req": "0x747", "rsp": "0x767", "bus": "AV-CAN / Car-CAN", "status": "unconfirmed", "source": ["dala", "canair"]},
+    {"name": "AVM", "desc": "Around view monitor (if fitted)", "req": "0x7B7", "rsp": null, "status": "unconfirmed", "source": ["dala"]}
+  ],
+  "dtc_services": {
+    "_about": "How fault codes are read. Which one each ZE0 unit accepts is NOT yet tested on this car; try read-only requests one unit at a time, car in READY, and stop on any bus error.",
+    "uds_read_dtc": {"request": "03 19 02 FF", "positive_response": "59 02 <mask> then 4 bytes per code (3 code bytes + status)", "note": "UDS ReadDTCInformation / reportDTCByStatusMask; canair saw ZE1 units answer UDS 10 01"},
+    "kwp_read_dtc": {"request": "04 18 00 FF 00", "positive_response": "58 <count> then 3 bytes per code (2 code bytes + status)", "note": "KWP2000 ReadDiagnosticTroubleCodesByStatus; older Nissan units"},
+    "negative_response": "7F <service> <NRC>; NRC 0x11/0x12 = not supported, 0x78 = response pending, 0x7F/0x22 = needs another session or conditions",
+    "never": ["14 ... clear DTCs", "2E/3B write", "30/2F actuator tests", "31 routines", "27 security access", "10 02/10 03 programming sessions"]
+  }
+}

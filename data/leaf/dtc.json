@@ -1,0 +1,27 @@
+{
+  "_about": "Fault codes (DTCs) for the Leaf, meaning written in our own words. Only codes with a cited public source are listed; anything else shows as 'unknown code' with the unit it came from. Wheel names in TPMS codes are the positions the car has registered for each sensor (on this car the sensor in 0x385 byte 3 is registered front left). For Nissan service-manual titles of ~700 more codes (2018+ ZE1 manual, close but not identical to the ZE0), run tools/fetch_leaf_sources.sh: tools/leafdiag.py then also reads data/leaf/local/ (git-ignored, not redistributed).",
+  "_sources": {
+    "m2db": "lowdown1983/m2-oem-database, m2-oem-database/work/dtc-nissan-v14.md (cites Nissan WT/BCS service-manual DTC indexes for Juke, Versa, QX)",
+    "sae": "SAE J2012 generic code families (P0xxx/U0xxx); meaning paraphrased",
+    "this_car": "Seen on this car"
+  },
+  "codes": [
+    {"code": "C1704", "ecu": "BCM", "system": "TPMS", "meaning": "Low tyre pressure, front left", "light": "tyre pressure light + yellow master warning", "source": "m2db"},
+    {"code": "C1705", "ecu": "BCM", "system": "TPMS", "meaning": "Low tyre pressure, front right", "light": "tyre pressure light + yellow master warning", "source": "m2db"},
+    {"code": "C1706", "ecu": "BCM", "system": "TPMS", "meaning": "Low tyre pressure, rear right", "light": "tyre pressure light + yellow master warning", "source": "m2db"},
+    {"code": "C1707", "ecu": "BCM", "system": "TPMS", "meaning": "Low tyre pressure, rear left", "light": "tyre pressure light + yellow master warning", "source": "m2db"},
+    {"code": "C1708", "ecu": "BCM", "system": "TPMS", "meaning": "No signal from the front-left tyre sensor (flat sensor battery, sensor missing or not registered)", "light": "tyre pressure light (flashes, then stays on)", "source": "m2db"},
+    {"code": "C1709", "ecu": "BCM", "system": "TPMS", "meaning": "No signal from the front-right tyre sensor", "light": "tyre pressure light", "source": "m2db"},
+    {"code": "C1710", "ecu": "BCM", "system": "TPMS", "meaning": "No signal from the rear-right tyre sensor", "light": "tyre pressure light", "source": "m2db"},
+    {"code": "C1711", "ecu": "BCM", "system": "TPMS", "meaning": "No signal from the rear-left tyre sensor", "light": "tyre pressure light", "source": "m2db"},
+    {"code": "C1716", "ecu": "BCM", "system": "TPMS", "meaning": "Front-left tyre sensor sends an implausible pressure", "light": "tyre pressure light", "source": "m2db"},
+    {"code": "C1717", "ecu": "BCM", "system": "TPMS", "meaning": "Front-right tyre sensor sends an implausible pressure", "light": "tyre pressure light", "source": "m2db"},
+    {"code": "C1718", "ecu": "BCM", "system": "TPMS", "meaning": "Rear-right tyre sensor sends an implausible pressure", "light": "tyre pressure light", "source": "m2db"},
+    {"code": "C1719", "ecu": "BCM", "system": "TPMS", "meaning": "Rear-left tyre sensor sends an implausible pressure", "light": "tyre pressure light", "source": "m2db"},
+    {"code": "C1729", "ecu": "BCM", "system": "TPMS", "meaning": "TPMS isn't getting a valid vehicle-speed signal", "light": "tyre pressure light", "source": "m2db"},
+    {"code": "P0AA6", "ecu": "VCM/LBC", "system": "High voltage", "meaning": "High-voltage system insulation fault: leakage between the HV system and the car body", "light": "EV system warning (expect the red master warning); stop safely and get it checked", "source": "sae"},
+    {"code": "P0562", "ecu": "any", "system": "12 V", "meaning": "12 V supply voltage low (weak or flat 12 V battery, DC/DC not charging)", "light": "unknown on the Leaf", "source": "sae"},
+    {"code": "P0563", "ecu": "any", "system": "12 V", "meaning": "12 V supply voltage high", "light": "unknown on the Leaf", "source": "sae"},
+    {"code": "U0100", "ecu": "any", "system": "Network", "meaning": "Lost communication with the drive-system controller (generic U0100 family: a unit stopped hearing another on CAN)", "light": "unknown on the Leaf", "source": "sae"}
+  ]
+}
