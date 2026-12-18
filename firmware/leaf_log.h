@@ -247,8 +247,10 @@ struct Ecu {
   const char *name;
   uint16_t req, rsp;
   bool safety;
-  uint8_t state;        // 0 not asked, 1 answers, 2 silent this power-on
+  uint8_t state;        // 0 not asked, 1 answers, 2 silent for now (asked again every minute)
   uint8_t probe_tries;
+  uint32_t silent_ms;   // when it went silent
+  uint8_t consec_to;    // timeouts in a row (an answering unit that stops answering goes back to silent)
   uint8_t kwp, uds;     // services: 0 unknown, 1 works, 2 refused
   uint8_t dtc;          // fault code service: 0x19, 0x18, 0 = neither works
   uint8_t scan_phase;   // 0 identification, 1 KWP groups, 2 UDS identifiers, 3 done
@@ -376,6 +378,9 @@ static void map_load_() {
   nvs_close(h);
 }
 
+static const uint16_t GATEWAY_REQ = 0x797;   // VCM
+static uint32_t gw_rest_until_ = 0;          // VCM left alone until then (see poll_tick_)
+
 static void poll_done_(bool ok) {
   uint32_t now = esphome::millis();
   if (cur_ecu_ >= 0) {
@@ -383,6 +388,7 @@ static void poll_done_(bool ok) {
     uint16_t n = rx_got_ < rx_len_ ? rx_got_ : rx_len_;
     if (ok) {
       e.ok++;
+      e.consec_to = 0;
       lbc_ok = lbc_ok + 1;
       e.state = 1;
       if (cur_svc_ == 0x21) e.kwp = 1;
@@ -421,7 +427,8 @@ static void poll_timeout_() {
     Ecu &e = ecus_[cur_ecu_];
     e.timeout++;
     lbc_timeout = lbc_timeout + 1;
-    if (cur_kind_ == 1 && ++e.probe_tries >= 2) e.state = 2;   // silent this power-on
+    if (cur_kind_ == 1 && ++e.probe_tries >= 2) { e.state = 2; e.silent_ms = esphome::millis(); }
+    if (e.state == 1 && ++e.consec_to >= 5) { e.state = 2; e.silent_ms = esphome::millis(); e.consec_to = 0; }
   }
   poll_done_(false);
 }
@@ -438,6 +445,7 @@ static void poll_rx_(uint32_t ms, uint32_t id, const uint8_t *d, uint8_t dlc) {
       e.neg++;
       lbc_neg = lbc_neg + 1;
       e.state = 1;   // it's there, it just won't do that
+      e.consec_to = 0;
       uint8_t svc = d[2], code = d[3];
       bool unsupported = code == 0x11;   // service not supported at all
       if (code == 0x7E || code == 0x7F || code == 0x22 || code == 0x80) e.needs_session++;
@@ -554,10 +562,30 @@ static void poll_tick_(uint32_t ms) {
   if ((int32_t) (ms - poll_next_ms_) < 0) return;
   bool standing = motor_rpm_ < 30;
 
-  // 1. probe units not asked yet
+  // 1. probe units not asked yet, the VCM last. The VCM is also the gateway to the EV-CAN (battery,
+  //    inverter, charger): on 18 Dec 2026 the battery stopped answering right after the VCM had been asked.
+  //    So the battery etc. are asked first, and a silent unit is asked again every minute (one try) after
+  //    the VCM has been left alone for 6 s.
+  bool reprobe = false;
   for (int i = 0; i < N_ECUS; i++) {
     Ecu &e = ecus_[i];
-    if (e.state == 0 && (standing || !e.safety)) { start_req_(ms, i, -1, 1, 0x21, 0x01); return; }
+    if (e.state == 2 && ms - e.silent_ms > 60000) reprobe = true;
+  }
+  if (reprobe && gw_rest_until_ == 0) gw_rest_until_ = ms + 6000;
+  bool gw_resting = gw_rest_until_ != 0 && (int32_t) (ms - gw_rest_until_) < 0;
+  if (gw_rest_until_ != 0 && !gw_resting) {
+    for (int i = 0; i < N_ECUS; i++) {
+      Ecu &e = ecus_[i];
+      if (e.state == 2 && ms - e.silent_ms > 60000) { e.state = 0; e.probe_tries = 1; }
+    }
+    gw_rest_until_ = 0;
+  }
+  for (int pass = 0; pass < 2; pass++) {
+    for (int i = 0; i < N_ECUS; i++) {
+      Ecu &e = ecus_[i];
+      if ((e.req == GATEWAY_REQ) != (pass == 1)) continue;
+      if (e.state == 0 && (standing || !e.safety)) { start_req_(ms, i, -1, 1, 0x21, 0x01); return; }
+    }
   }
   // 2. due items (most overdue first, so the battery's fast group never waits behind a scan)
   int best = -1;
@@ -566,6 +594,7 @@ static void poll_tick_(uint32_t ms) {
     Item &it = items_[i];
     const Ecu &e = ecus_[it.ecu];
     if (it.neg >= 3 || e.state != 1 || (e.safety && !standing)) continue;
+    if (gw_resting && e.req == GATEWAY_REQ) continue;
     if (it.period_ms == 0 && it.last_ms != 0) continue;            // once per power-on
     int32_t late = it.last_ms == 0 ? 1000000 : (int32_t) (ms - it.last_ms - it.period_ms);
     if (late >= 0 && (best < 0 || late > best_late)) { best = i; best_late = late; }
@@ -579,6 +608,7 @@ static void poll_tick_(uint32_t ms) {
   for (int i = 0; i < N_ECUS; i++) {
     Ecu &e = ecus_[i];
     if (e.state != 1 || e.dtc == 0 || (e.safety && !standing)) continue;
+    if (gw_resting && e.req == GATEWAY_REQ) continue;
     if (e.last_dtc_ms != 0 && ms - e.last_dtc_ms < 120000) continue;
     e.last_dtc_ms = ms;
     start_req_(ms, i, -1, 3, e.dtc, 0);
@@ -589,6 +619,7 @@ static void poll_tick_(uint32_t ms) {
   for (int i = 0; i < N_ECUS; i++) {
     Ecu &e = ecus_[i];
     if (e.state != 1 || e.scan_phase == 3) continue;
+    if (gw_resting && e.req == GATEWAY_REQ) return;
     scan_ecu = i;
     if (scan_step_(ms, i)) return;
     scan_done_mask_ |= 1u << i;

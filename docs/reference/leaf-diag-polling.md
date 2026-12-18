@@ -31,7 +31,10 @@ stops all requests and goes back to listen-only; retry after 60 s, at most 3 tim
 Starts once the car's CAN has been active for 15 s. One request at a time, at least 60 ms apart
 (≤ 16 requests/s, a few % of the bus).
 
-1. **Probe**: `21 01` to each of the 16 units. Any answer, even "not supported", means the unit is there.
+1. **Probe**: `21 01` to each of the 16 units, the VCM last. Any answer, even "not supported", means the unit
+   is there. The VCM is also the gateway to the EV-CAN: on 18 Dec 2026 the battery (LBC) stopped answering
+   right after the VCM had been asked. A silent unit (2 probes without an answer, or 5 timeouts in a row) is
+   asked again every minute, after the VCM has been left alone for 6 s.
 2. **Scan** (once per logger, `SCAN_VERSION`; only while standing still): per unit `1A 81`, KWP groups
    `21 01`…`21 FE`, then 544 UDS identifiers (`22 F180`…`F19F` and `22 1100`…`12FF`), skipping a protocol
    the unit refuses. Whatever returns data is remembered in flash (NVS "diag", up to 1500 items) and polled
