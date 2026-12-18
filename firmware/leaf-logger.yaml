@@ -44,6 +44,7 @@ esphome:
     - leaf_can.h
     - leaf_carlog.h
     - leaf_logfmt.h
+    - leaf_units.h
     - leaf_log.h
     - leaf_status.h
   on_boot:
@@ -417,8 +418,9 @@ interval:
 
 # Leaf Car-CAN via the OBD port (CAB-10087: OBD 6/14), 500 kbit/s: read by leaf_log.h's own task, not
 # ESPHome's canbus component, so a slow screen or upload never makes the receive queue overflow. The only
-# frames it sends are read-only battery data requests through the gateway (as LeafSpy does, owner's choice
-# 11 Dec 2026); any bus trouble stops them and it goes back to listen-only (leaf_log.h, "battery poller").
+# frames it sends are read-only diagnostic requests to the car's control units (as LeafSpy and OVMS do,
+# owner's choice 11 and 18 Dec 2026): data reads and fault code reads, never writes or clears. Any bus
+# trouble stops them and it goes back to listen-only (leaf_log.h, "diagnostic poller").
 
 # Internet time, for the log's clock when the GPS has no fix yet
 time:
