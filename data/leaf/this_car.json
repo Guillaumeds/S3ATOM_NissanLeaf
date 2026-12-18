@@ -1,0 +1,48 @@
+{
+  "_about": "Decodes checked on this 2010 ZE0, used ahead of the open database's guesses (broadcast.json) by tools/leafdb.py. 'signals': broadcast frames, bytes are 0-based, 'be' = big-endian. 'diag': answers to the logger's diagnostic requests, offsets count from the first byte of the answer (the positive response code, e.g. 61 for service 21). Every entry says how sure it is.",
+  "signals": [
+    {"key": "tyre_fl_psi", "id": "0x385", "byte": 3, "len": 1, "scale": 0.25, "unit": "psi", "zero_is_none": true,
+     "desc": "Tyre pressure front left", "status": "confirmed 18 Dec 2026: the car's warning screen showed front left while this byte read low"},
+    {"key": "tyre_2_psi", "id": "0x385", "byte": 2, "len": 1, "scale": 0.25, "unit": "psi", "zero_is_none": true,
+     "desc": "Tyre pressure, wheel not confirmed (database: front left?)", "status": "pressure confirmed, position not"},
+    {"key": "tyre_4_psi", "id": "0x385", "byte": 4, "len": 1, "scale": 0.25, "unit": "psi", "zero_is_none": true,
+     "desc": "Tyre pressure, wheel not confirmed (database: rear left?)", "status": "pressure confirmed, position not"},
+    {"key": "tyre_5_psi", "id": "0x385", "byte": 5, "len": 1, "scale": 0.25, "unit": "psi", "zero_is_none": true,
+     "desc": "Tyre pressure, wheel not confirmed (database: rear right?)", "status": "pressure confirmed, position not"},
+    {"key": "tyre_warning", "id": "0x385", "byte": 0, "len": 1, "mask": 16, "unit": "flag",
+     "desc": "Low tyre pressure warning (byte 0 bit 4)", "status": "confirmed 17 Dec 2026 (set with the flat front left, clear on 13 Dec)"},
+    {"key": "climate_kw", "id": "0x510", "byte": 3, "len": 1, "mask": 127, "scale": 0.25, "unit": "kW",
+     "desc": "Heater + air con power (high-voltage side)", "status": "confirmed 12 Dec 2026 against the battery's own measurement (the database's bit layout gives half this)"},
+    {"key": "motor_kw", "id": "0x260", "bits": [23, 12], "scale": 0.05, "offset": -100, "unit": "kW",
+     "desc": "Motor power (negative = regenerating)", "status": "plausible, about 15-30 % below battery power while driving"},
+    {"key": "motor_rpm", "id": "0x176", "byte": 2, "len": 2, "be": true, "unit": "rpm",
+     "desc": "Motor shaft speed", "status": "plausible"},
+    {"key": "soc_pct", "id": "0x55B", "bits": [7, 10], "scale": 0.1, "unit": "%",
+     "desc": "Battery state of charge as the battery controller reports it (dash % is lower)", "status": "matches LBC group 1 within 1 %"},
+    {"key": "gids", "id": "0x5BC", "bits": [7, 10], "unit": "gids",
+     "desc": "Remaining energy in gids (about 77.5 Wh each); some frames carry other data (muxed)", "status": "plausible, check against LBC"},
+    {"key": "lights", "id": "0x625", "byte": 1, "len": 1, "unit": "code",
+     "desc": "Exterior lights: 0x00 off, 0x40 parking, 0x50 dipped, 0x60 full beam", "status": "confirmed 13 Dec 2026 (light switch test)"},
+    {"key": "climate_on", "id": "0x54B", "byte": 1, "len": 1, "unit": "code",
+     "desc": "Climate control state (0x08 = off; anything else on)", "status": "confirmed 12-13 Dec 2026"}
+  ],
+  "diag": [
+    {"unit": "LBC", "service": "0x21", "ident": "0x01", "desc": "Battery: current, voltage, state of charge, capacity", "fields": [
+      {"key": "batt_current_a", "at": 2, "len": 4, "signed": true, "scale": 0.0009765625, "unit": "A",
+       "desc": "Pack current, + = charging, - = taking from the battery", "status": "confirmed 12 Dec 2026 (heater test)"},
+      {"key": "batt_current2_a", "at": 8, "len": 4, "signed": true, "scale": 0.0009765625, "unit": "A",
+       "desc": "Second current reading (reads about 25 % lower; meaning unclear)", "status": "unconfirmed"},
+      {"key": "batt_volts", "at": 20, "len": 2, "scale": 0.01, "unit": "V", "desc": "Pack voltage", "status": "confirmed"},
+      {"key": "batt_hx_pct", "at": 28, "len": 2, "scale": 0.01, "unit": "%", "desc": "Hx (LeafSpy's conductance figure)", "status": "LeafSpy layout"},
+      {"key": "batt_soc_pct", "at": 31, "len": 3, "scale": 0.0001, "unit": "%", "desc": "State of charge (battery controller)", "status": "LeafSpy layout, plausible"},
+      {"key": "batt_ah", "at": 35, "len": 3, "scale": 0.0001, "unit": "Ah", "desc": "Capacity now (new: 66.2 Ah)", "status": "47.10 Ah on 12 Dec 2026, plausible"}
+    ]},
+    {"unit": "LBC", "service": "0x21", "ident": "0x02", "desc": "Battery: the 96 cell voltages", "fields": [
+      {"key": "cell_{i}_v", "at": 2, "len": 2, "count": 96, "scale": 0.001, "unit": "V", "desc": "Cell voltage", "status": "LeafSpy layout, values 3.5-3.7 V plausible"}
+    ]},
+    {"unit": "LBC", "service": "0x21", "ident": "0x04", "desc": "Battery: pack temperature sensors", "fields": [
+      {"key": "batt_temp{i}_c", "at": 4, "len": 1, "count": 4, "stride": 3, "signed": true, "unit": "C", "none_if": 255,
+       "desc": "Pack temperature sensor (2010 cars have 3 or 4)", "status": "LeafSpy layout, values plausible"}
+    ]}
+  ]
+}

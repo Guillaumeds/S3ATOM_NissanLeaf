@@ -8,6 +8,14 @@
 //                      after the reply {"ok":true,...,"size":<size>}. Same file again = same key, no duplicate.
 //   GET  /api/logs     the index, newest first: ?since=<unix s>&limit=<1..5000>
 //   GET  /api/logs/<id>  that file (binary; decode with tools/leaflog.py)
+// Decoded data (filled by tools/leafdb.py from the log files; described in docs/reference/leaf-database.md):
+//   GET  /api/dictionary  what every table and column means
+//   GET  /api/keys        every reading key with its unit and meaning (?kind=this_car|diag|broadcast|gps)
+//   GET  /api/readings    ?key=tyre_fl_psi,climate_kw&since=<unix s>&until=&limit=<minutes, 1..5000>
+//                         -> {key: [[minute, avg, min, max, last, samples], ...]}, oldest first
+//   GET  /api/faults      fault codes the control units reported, with meanings where known
+//   GET  /api/inventory   every diagnostic request the car answered
+//   GET  /api/units       the control units and their diagnostic CAN IDs
 // Reports older than RETAIN_DAYS are deleted by the daily cron.
 // The ingest reply carries "update": true when the published firmware (GitHub Pages manifest) differs from
 // the version in the report; the logger then checks for the update at once instead of within 5 minutes.
@@ -68,6 +76,14 @@ export function parseLogUpload(params, buf) {
   return { device, seq, size, file_id, boot_id, start_ms, start_unix, key };
 }
 
+// ?key=a,b -> ['a', 'b']; reading keys are letters, digits and _ (also what makes them safe in a JSON path)
+export function parseKeys(v) {
+  const keys = String(v || '').split(',').map((k) => k.trim()).filter(Boolean);
+  if (keys.length === 0 || keys.length > 20) throw new Error('give 1 to 20 keys: ?key=a,b');
+  for (const k of keys) if (!/^[A-Za-z0-9_]{1,64}$/.test(k)) throw new Error(`bad key ${k}`);
+  return keys;
+}
+
 const row = (x) => x && { id: x.id, ts: x.ts, age_s: now() - x.ts, device: x.device, fw: x.fw, ...JSON.parse(x.data) };
 
 async function api(req, env, url) {
@@ -114,6 +130,45 @@ async function api(req, env, url) {
       'SELECT * FROM logs WHERE COALESCE(start_unix, ts) >= ? ORDER BY id DESC LIMIT ?').bind(since, limit).all();
     const total = await env.DB.prepare('SELECT COUNT(*) AS files, COALESCE(SUM(size), 0) AS bytes FROM logs').first();
     return json({ total, files: results });
+  }
+  if (req.method === 'GET' && p === '/api/dictionary') {
+    const t = await env.DB.prepare('SELECT * FROM meta_tables').all();
+    const c = await env.DB.prepare('SELECT * FROM meta_columns').all();
+    return json(t.results.map((x) => ({ ...x, columns: c.results.filter((y) => y.table_name === x.name) })));
+  }
+  if (req.method === 'GET' && p === '/api/keys') {
+    const kind = url.searchParams.get('kind');
+    const r = kind ? await env.DB.prepare('SELECT * FROM ref_keys WHERE kind = ? ORDER BY key').bind(kind).all()
+      : await env.DB.prepare('SELECT * FROM ref_keys ORDER BY kind, key').all();
+    return json(r.results);
+  }
+  if (req.method === 'GET' && p === '/api/readings') {
+    let keys;
+    try { keys = parseKeys(url.searchParams.get('key')); } catch (e) { return bad(e.message); }
+    const since = Number(url.searchParams.get('since') || now() - 86400) || 0;
+    const until = Number(url.searchParams.get('until') || now() + 60) || now() + 60;
+    const limit = Math.min(5000, Math.max(1, Number(url.searchParams.get('limit') || 1440) || 1440));
+    const cols = keys.map((_, i) => `json_extract(readings, ?${i + 4}) AS k${i}`).join(', ');
+    const { results } = await env.DB.prepare(
+      `SELECT minute, ${cols} FROM minutes WHERE minute >= ?1 AND minute < ?2 ORDER BY minute LIMIT ?3`)
+      .bind(since, until, limit, ...keys.map((k) => `$."${k}"`)).all();
+    const out = {};
+    keys.forEach((k, i) => {
+      out[k] = results.filter((x) => x[`k${i}`] != null).map((x) => [x.minute, ...JSON.parse(x[`k${i}`])]);
+    });
+    return json(out);
+  }
+  if (req.method === 'GET' && p === '/api/faults') {
+    const { results } = await env.DB.prepare(
+      `SELECT f.*, d.system, d.meaning, d.light FROM faults f LEFT JOIN ref_dtc d ON d.code = f.code
+       ORDER BY f.last_ts DESC`).all();
+    return json(results);
+  }
+  if (req.method === 'GET' && p === '/api/inventory') {
+    return json((await env.DB.prepare('SELECT * FROM diag_inventory ORDER BY request').all()).results);
+  }
+  if (req.method === 'GET' && p === '/api/units') {
+    return json((await env.DB.prepare('SELECT * FROM ref_units ORDER BY name').all()).results);
   }
   const m = p.match(/^\/api\/logs\/(\d+)$/);
   if (m && req.method === 'GET') {

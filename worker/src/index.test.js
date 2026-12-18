@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLogUpload, parseReport, updateWanted } from './index.js';
+import { parseLogUpload, parseReport, updateWanted, parseKeys } from './index.js';
 
 test('accepts a report', () => {
   const r = parseReport(JSON.stringify({ device: 'leaf-logger', fw: '1', gps: { sats: 3 } }));
@@ -44,4 +44,10 @@ test('log upload: rejects bad input', () => {
   assert.throws(() => parseLogUpload(params({ ...ok, seq: '0' }), logFile()));
   assert.throws(() => parseLogUpload(params(ok), new Uint8Array(64).buffer));          // no magic
   assert.throws(() => parseLogUpload(params({ ...ok, size: '9000000' }), logFile(9000000)));
+});
+test('reading keys', () => {
+  assert.deepEqual(parseKeys('tyre_fl_psi, climate_kw'), ['tyre_fl_psi', 'climate_kw']);
+  assert.throws(() => parseKeys(''));
+  assert.throws(() => parseKeys('a"b'));
+  assert.throws(() => parseKeys(Array(21).fill('k').join(',')));
 });

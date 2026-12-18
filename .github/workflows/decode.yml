@@ -1,0 +1,46 @@
+name: Decode logs
+
+# Turns uploaded SD-card log files into the readings database (D1 leaf-logger: minutes, faults).
+# tools/leafdb.py sync; what it writes: docs/reference/leaf-database.md. Runs every 30 minutes and after each
+# deploy of main. Needs the CLOUDFLARE_API_TOKEN repository secret.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_run:
+    workflows: ["Build & deploy"]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      max:
+        description: "Most files to decode in this run"
+        default: "80"
+
+concurrency:
+  group: decode-logs
+  cancel-in-progress: false
+
+jobs:
+  decode:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Find the D1 database
+        working-directory: worker
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::warning::CLOUDFLARE_API_TOKEN not set"; exit 0; }
+          ID=$(npx --yes wrangler@4 d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s.slice(s.indexOf("[")));const d=j.find(x=>x.name==="leaf-logger");console.log(d?d.uuid:"")})')
+          [ -n "$ID" ] || { echo "::error::D1 database leaf-logger not found"; exit 1; }
+          sed -i "s/__D1_ID__/$ID/" wrangler.toml
+      - name: Decode new log files
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: python3 tools/leafdb.py sync --max "${{ github.event.inputs.max || '80' }}"

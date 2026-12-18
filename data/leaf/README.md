@@ -7,6 +7,7 @@ Machine-readable, so the logger firmware and `tools/leafdiag.py` can say what is
 |---|---|---|
 | `ecus.json` | Control units: diagnostic request/response CAN IDs, bus, protocol, known reads, how to read fault codes (and what never to send) | 17 units; **LBC confirmed**, the rest from open sources |
 | `broadcast.json` | Every broadcast frame: Car-CAN from the open DBC merged with what this car sends and what we checked; EV-CAN-only frames for reference. Frames with warning/lamp signals are flagged | 69 Car-CAN frames (58 seen on this car, 14 flagged as warning-related, 4 confirmed), 15 EV-CAN-only |
+| `this_car.json` | Decodes checked on this car (broadcast bytes and battery diagnostic answers); `tools/leafdb.py` uses them ahead of the open database | 12 signals, 3 battery answers |
 | `dtc.json` | Fault codes, meaning in our own words: TPMS per wheel, HV insulation, 12 V, network | 17 codes |
 | `local/` (git-ignored) | Extra fault-code titles from open projects that took them from Nissan's service manual; we use them locally but don't republish. `tools/fetch_leaf_sources.sh` fills it (about 660 more codes, written for the 2018+ ZE1) | |
 
@@ -19,6 +20,9 @@ Use:
     python3 tools/leafdiag.py LOG.BIN        # warning/lamp signals over time, tyre pressures + TPMS flags, any DTC answers
     python3 tools/leafdiag.py --dtc C1704     # look up a code
     python3 tools/leafdiag.py --ecus          # control units and their IDs
+    python3 tools/leafdb.py show LOG.BIN      # every reading, per minute (what goes into the database)
+
+The readings database built from all uploaded logs: `docs/reference/leaf-database.md`.
 
 ## What's confirmed on this car
 

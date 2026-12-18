@@ -117,6 +117,8 @@ jobs:
       - name: Worker tests
         working-directory: worker
         run: npm test
+      - name: Readings decoder tests
+        run: python3 tools/test_leafdb.py
 
   # Cloud status site leaf.briefbudget.com: Worker + D1 database "leaf-logger", both created on the first run.
   # Needs the CLOUDFLARE_API_TOKEN repository secret (Workers, D1, and the briefbudget.com zone).
@@ -155,6 +157,11 @@ jobs:
         if: steps.gate.outputs.go == 'true'
         working-directory: worker
         run: npx --yes wrangler@4 d1 migrations apply leaf-logger --remote
+      - name: Fill the data dictionary (meta_* and ref_* tables)
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          python3 tools/leafdb.py seed > /tmp/seed.sql
+          cd worker && npx --yes wrangler@4 d1 execute leaf-logger --remote --file /tmp/seed.sql
       - name: Deploy Worker
         if: steps.gate.outputs.go == 'true'
         working-directory: worker

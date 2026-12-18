@@ -8,6 +8,8 @@ so Nissan's manuals are **not** committed. Run `tools/fetch_manuals.sh` to downl
 |---|---|
 | [leaf-ze0-warning-lights.md](leaf-ze0-warning-lights.md) | Dashboard lights on the 2010–2013 Leaf (ZE0): upper and lower display, what each means, what to do; tyre pressures and TPMS |
 | [leaf-can-this-car.md](leaf-can-this-car.md) | CAN signals confirmed on **this** car (with dates and how they were checked), and what is not on the cable we use |
+| [leaf-database.md](leaf-database.md) | The readings database (D1): every table, column and reading key with its meaning (generated) |
+| [leaf-diag-polling.md](leaf-diag-polling.md) | What the logger asks each control unit for, how often, the read-only whitelist, and what could be cut |
 | [logger-hardware.md](logger-hardware.md) | The logger: CoreS3 SE, Unit CAN, Unit GPS, OBD cable, how the firmware uses them, where the datasheets are |
 | [../../data/leaf/README.md](../../data/leaf/README.md) | **Diagnostic database**: control units and their CAN IDs, every broadcast frame, fault codes; `tools/leafdiag.py` reads a log and reports warnings, tyre pressures and fault codes |
 | [../../third_party/](../../third_party/) | Open-source Leaf projects copied under their licences (CAN database, OVMS Leaf code, Leaf OBD manual) |
