@@ -1,13 +1,13 @@
 // CAN (Unit CAN U085 on Port A: G2 = CAN TX, G1 = CAN RX), Leaf Car-CAN through the CAB-10087
 // (OBD 6/14), 500 kbit/s, listen-only for now: the logger never transmits or acknowledges.
-// Counts frames and distinct IDs, and decodes two Car-CAN messages from the open Leaf database
-// (dalathegreat/leaf_can_bus_messages, CAR-can_AZE0.dbc; the file is for 2013+ cars, so these are
-// unconfirmed on the 2010 ZE0 until seen in this car):
-//   0x176 (10 ms)  TmInputRevs_abs   bytes 2-3 big-endian, rpm  (reduction-gear input = motor shaft)
-//   0x260 (20 ms)  PowerConsumptMotor 12 bits from byte 2 bit 7, x0.05 - 100, kW
-//   0x510 (100 ms) climate power (heater + air con, the high-voltage part only): byte 3 low 7 bits x0.25 kW.
-//                  Confirmed on this car 12 Dec 2026: heater on full read 18-22 (4.5-5.5 kW) while the
-//                  battery controller measured 4.6-5.1 kW for the whole car, parked; 0 when off.
+// Counts frames and distinct IDs, and decodes what the screen needs. Each was checked on this car against a second
+// source (docs/reference/address-audit.md):
+//   0x176 (10 ms)  motor speed: bytes 2-3 big-endian, rpm; 65535 = no value
+//   0x180 (10 ms)  motor torque: top 12 bits of bytes 2-3, signed, x0.305 Nm, negative = regenerating (also positive
+//                  when driving backwards). Motor power = torque x speed. Not 0x260: that is a dash gauge, up to
+//                  3.5 x the real power.
+//   0x510 (100 ms) climate power (heater + air con, the high-voltage part only): byte 3 bits 1-6 x0.25 kW, the
+//                  car's own estimate. The battery supplies about 1.2 x that.
 #pragma once
 #include <bitset>
 #include <cmath>
@@ -26,9 +26,16 @@ static float frames_per_s = 0;
 // count every frame even if this copy for the screen drops some
 static void on_frame(uint32_t id, const uint8_t *x, uint8_t n) {
   if (id < 2048 && !seen_std.test(id)) { seen_std.set(id); ids_seen++; }
-  if (id == 0x176 && n >= 4) motor_rpm = (float) ((x[2] << 8) | x[3]);
-  if (id == 0x260 && n >= 4) motor_kw = ((x[2] << 4) | (x[3] >> 4)) * 0.05f - 100.0f;
-  if (id == 0x510 && n >= 4) climate_kw = (x[3] & 0x7F) * 0.25f;
+  if (id == 0x176 && n >= 4) {
+    int rpm = (x[2] << 8) | x[3];
+    motor_rpm = rpm == 0xFFFF ? NAN : (float) rpm;
+  }
+  if (id == 0x180 && n >= 4) {
+    int raw = (x[2] << 4) | (x[3] >> 4);
+    if (raw & 0x800) raw -= 0x1000;
+    motor_kw = raw * 0.305f * motor_rpm * (2.0f * 3.14159265f / 60000.0f);  // NaN without a speed
+  }
+  if (id == 0x510 && n >= 4) climate_kw = ((x[3] >> 1) & 0x3F) * 0.25f;
 }
 
 // once a second

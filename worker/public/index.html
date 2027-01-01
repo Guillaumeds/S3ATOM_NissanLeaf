@@ -65,7 +65,7 @@ async function load() {
     card('CAN (Car-CAN, listen-only)', [
       ['Status', c.active ? 'receiving' : c.frames ? 'quiet' : 'no frames yet', c.active ? 'ok' : 'warn'],
       ['Frames/s', f(c.fps)], ['Frames total', f(c.frames)], ['IDs seen', f(c.ids_seen)],
-      ['Motor speed (0x176, unverified)', f(c.rpm, 0, ' rpm')], ['Motor power (0x260, unverified)', f(c.kw, 2, ' kW')],
+      ['Motor speed', f(c.rpm, 0, ' rpm')], ['Motor power', f(c.kw, 2, ' kW')],
     ], c.ids && c.ids.length ? `<div class="ids">${c.ids.map(esc).join(' ')}</div>` : ''),
     card('Device', [
       ['Uptime', f(r.uptime_s != null ? r.uptime_s / 60 : null, 0, ' min')], ['Wi-Fi', f(r.rssi, 0, ' dBm')],

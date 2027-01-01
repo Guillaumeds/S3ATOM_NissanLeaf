@@ -1,5 +1,8 @@
 # Leaf ZE0 (2010–2013) dashboard lights
 
+> **This car is a 2016 AZE0, not a ZE0.** This page was written when it was thought to be a 2010. Lights and tyre
+> details may differ: check against the 2016 owner's manual before relying on them.
+
 Own-words summary of the 2011 LEAF Owner's Manual (Nissan tech-info, revised edition) and the 2013 manual,
 checked against Nissan's 2023/2025 European manual pages where the text is the same. Links in
 [README.md](README.md). If a light isn't listed here, look in the manual's "Warning/indicator lights" chapter.

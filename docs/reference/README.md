@@ -8,6 +8,7 @@ so Nissan's manuals are **not** committed. Run `tools/fetch_manuals.sh` to downl
 |---|---|
 | [leaf-ze0-warning-lights.md](leaf-ze0-warning-lights.md) | Dashboard lights on the 2010–2013 Leaf (ZE0): upper and lower display, what each means, what to do; tyre pressures and TPMS |
 | [leaf-can-this-car.md](leaf-can-this-car.md) | CAN signals confirmed on **this** car (with dates and how they were checked), and what is not on the cable we use |
+| [address-audit.md](address-audit.md) | **Every address checked against the recordings (1 Jan 2027)**: what is wrong, what is confirmed, and why the car is a 2016 30 kWh AZE0 |
 | [leaf-database.md](leaf-database.md) | The readings database (D1): every table, column and reading key with its meaning (generated) |
 | [leaf-diag-polling.md](leaf-diag-polling.md) | What the logger asks each control unit for, how often, the read-only whitelist, and what could be cut |
 | [logger-hardware.md](logger-hardware.md) | The logger: CoreS3 SE, Unit CAN, Unit GPS, OBD cable, how the firmware uses them, where the datasheets are |
@@ -18,7 +19,9 @@ so Nissan's manuals are **not** committed. Run `tools/fetch_manuals.sh` to downl
 
 ## Official manuals (links)
 
-The car is a 2010 Leaf (first generation, model code ZE0). Nissan Europe's owner portal only serves the 2017+
+The car is a **2016** Leaf (AZE0, 30 kWh, UK-built; [address-audit.md](address-audit.md)), so the 2016 manual is the
+closest. Notes here about the 2010-2013 ZE0 were written when the car was thought to be a 2010.
+Nissan Europe's owner portal only serves the 2017+
 (ZE1) manual as a PDF; for the ZE0 the North-American 2011–2013 manuals are the closest official text. The
 European car differs in units (km, bar), charge-port/charging-cable details and some equipment, but the
 warning lights, TPMS and EV system behave the same.

@@ -25,24 +25,80 @@ OVERLAY = {
             'this_car': 'Tyre pressures bytes 2-5 x0.25 psi, 0 = no reading yet. Byte 3 = front left (car display, '
                         '18 Dec 2026). Warning flags: byte 0 0x0C->0x1C and byte 1 0x00->0x04 when the FL tyre went '
                         'low (17 Dec 2026).', 'status': 'confirmed'},
-    0x510: {'this_car': 'byte 3 & 0x7F x0.25 kW = climate power (heater + A/C), confirmed 12-13 Dec 2026',
+    0x510: {'this_car': '(byte 3 >> 1) & 0x3F x0.25 kW = climate power (heater + A/C), same as VCM 22 11 51',
             'status': 'confirmed'},
     0x54B: {'this_car': 'byte 1 == 0x08 -> climate off; confirmed 12-13 Dec 2026', 'status': 'confirmed'},
     0x625: {'warning': True,
             'this_car': 'byte 1: 0x00 off, 0x40 parking, 0x50 dipped, 0x60 full beam; confirmed 13 Dec 2026',
             'status': 'confirmed'},
     0x60D: {'warning': True, 'this_car': 'bytes 0/1 change with the lights (13 Dec 2026)', 'status': 'seen'},
-    0x55B: {'this_car': 'SOC ((b0<<2)|(b1>>6))/10 %, plausible', 'status': 'plausible'},
-    0x5BC: {'this_car': 'GIDs (b0<<2)|(b1>>6); frame looks multiplexed on the ZE0', 'status': 'plausible'},
-    0x260: {'this_car': 'motor kW reads 10-30 % low vs LBC; poor in regen', 'status': 'plausible'},
+    0x55B: {'this_car': 'SOC ((b0<<2)|(b1>>6))/10 %, same as LBC group 1', 'status': 'confirmed'},
+    0x5BC: {'this_car': 'GIDs (b0<<2)|(b1>>6) when byte 5 bit 4 is 0; when it is 1 the size when new (375)', 'status': 'confirmed'},
+    0x260: {'this_car': 'power gauge value, 1.3 x real motor power in drive and 3.5 x in regen; not for energy', 'status': 'checked'},
     0x50D: {'warning': True, 'status': 'unchecked', 'this_car': 'ready / charge / EV system warning lamps per DBC'},
     0x5C0: {'warning': True, 'status': 'unchecked', 'this_car': 'LB_Diagnosis_Trouble_Code in byte 7 per DBC'},
-    0x5B3: {'warning': True, 'status': 'unchecked', 'this_car': 'battery health / instrument data per DBC and OBD manual'},
-    0x5C5: {'warning': True, 'status': 'unchecked', 'this_car': 'parking brake, odometer per OVMS / OBD manual'},
+    0x5B3: {'warning': True, 'status': 'unchecked', 'this_car': 'health (byte 1 >> 1 = 59 %) and gids confirmed 1 Jan 2027; byte 0 is not a temperature'},
+    0x5C5: {'warning': True, 'status': 'unchecked', 'this_car': 'odometer bytes 1-3 = km, confirmed 1 Jan 2027; parking brake per OVMS'},
     0x358: {'warning': True, 'status': 'unchecked', 'this_car': 'BCM: indicators, alarm per OBD manual / OVMS'},
     0x35D: {'warning': True, 'status': 'unchecked', 'this_car': 'BCM system control; rear defogger bits per OVMS (2013+)'},
     0x1CB: {'warning': True, 'status': 'unchecked', 'this_car': 'brake / regen status'},
 }
+# What the signals of the open database turned out to be on this car: every one was decoded from all recordings
+# (11-31 Dec 2026) and compared with something independent. See docs/reference/address-audit.md.
+# Signals not listed here are still "from the database only".
+SIGNAL_CHECKS = {
+    (0x5C5, 'ParkingBrakeStatus'): 'confirmed: on for 232,000 samples, never once while moving; the owner says it is foot-operated',
+    (0x60D, 'BCM_PassengerDoorOpen'): 'fits the recordings: never on while moving; which door is which is from the open database, not tested by hand',
+    (0x60D, 'BCM_DriverDoorOpen'): 'fits the recordings: never on while moving; which door is which is from the open database, not tested by hand',
+    (0x60D, 'BCM_RearRightDoorOpen'): 'fits the recordings: never on while moving; which door is which is from the open database, not tested by hand',
+    (0x60D, 'BCM_TrunkOpen'): 'fits the recordings: never on while moving; not tested by hand',
+    (0x60D, 'BCM_RearLeftDoorOpen'): 'unclear: on in 8 % of samples while moving; needs a test by hand',
+    (0x60D, 'BCM_LeftTurnSignalFeedback'): 'confirmed: the wheel then turns left',
+    (0x60D, 'BCM_RightTurnSignalFeedback'): 'confirmed: the wheel then turns right',
+    (0x358, 'TurnSignalStatus'): 'confirmed: 130 = left, 132 = right (the wheel then turns that way), 128 = off',
+    (0x60D, 'BCM_HighBeamLights'): 'always 0 in the recordings',
+    (0x60D, 'BCM_LeftTurnSignalCommand'): 'always 0 in the recordings, also while indicating',
+    (0x60D, 'BCM_RightTurnSignalCommand'): 'always 0 in the recordings, also while indicating',
+    (0x002, 'SteeringAngle'): 'WRONG AS LISTED: low byte first and signed (byte 1, byte 0) / 10 = degrees; read that way it spans -616..+610',
+    (0x174, 'ShifterPosition'): 'confirmed against the VCM gear (22 11 56): AA park/neutral, BB drive, 99 reverse',
+    (0x176, 'TmInputRevs_abs'): 'confirmed: motor rpm, constant ratio to GPS speed; 65535 = no value',
+    (0x176, 'TmOutputRevs_abs'): 'confirmed: motor rpm / 8.19 (gear ratio of the 2013+ car); 65535 = no value',
+    (0x180, 'MotorAmp'): 'confirmed as motor torque: x 0.305 = Nm (VCM 22 11 28), negative = regen',
+    (0x1D5, 'AppliedRegenBraking_RegenTorque'): 'follows regen torque; the unit is not Nm (about 0.23 Nm per count)',
+    (0x260, 'PowerConsumptMotor_m100_div0p05'): 'WRONG AS POWER: gauge value, 1.3 x the real motor power in drive, 3.5 x in regen',
+    (0x280, 'VehicleSpeedCluster'): 'confirmed: the speed the dash shows, 2.8 % above GPS',
+    (0x284, 'Wheel_Speed_FR'): 'plausible: agrees with the vehicle speed',
+    (0x284, 'Wheel_Speed_FL'): 'plausible: agrees with the vehicle speed',
+    (0x284, 'VehicleSpeedFromABS'): 'confirmed: km/h, 0.7 % below GPS. Best speed signal',
+    (0x285, 'Wheel_Speed_RR'): 'plausible: agrees with the vehicle speed',
+    (0x285, 'Wheel_Speed_RL'): 'plausible: agrees with the vehicle speed',
+    (0x292, 'LeadAcidBatteryVoltage'): 'WRONG: stays near 12.8 while the 12 V system moves 11.9-14.4 V. Use LBC group 1 bytes 22-23 / 1000',
+    (0x354, 'VehicleSpeedABS'): 'confirmed: / 100 = km/h, same as 0x284',
+    (0x355, 'VehicleSpeedToVCM'): 'confirmed: the speed the dash shows, 2.8 % above GPS',
+    (0x355, 'ClusterOdometerUnits'): 'confirmed: 0x40 = km',
+    (0x421, 'DashShifterPosition'): 'confirmed against the VCM gear: 1 P, 2 R, 3 N, 4 D, 7 Eco',
+    (0x510, 'ClimateControlPowerConsumption'): 'confirmed: x 0.25 = kW, same as VCM 22 11 51. The battery sees about 20 % more',
+    (0x510, 'OutsideAmbientTemperature'): 'confirmed: / 2 - 40 = C, same as VCM 22 11 5D',
+    (0x54A, 'AmbientTempAC'): 'confirmed: raw - 40 = C, within about 1 C of 0x510',
+    (0x55B, 'LB_SOC'): 'confirmed: / 10 = %, same as LBC group 1; 1023 = no value',
+    (0x55B, 'LB_IR_Sensor_Wave_Voltage'): 'confirmed: insulation sensor, same as LBC group 1 bytes 24-25',
+    (0x5A9, 'RangeInstrument'): 'plausible: / 10 = km on the dash (OVMS formula), follows the dash %; 8191 = no value',
+    (0x5B3, 'BatteryPackTemperature'): 'NOT A TEMPERATURE: only the steps 80, 100 and 120 (pack at 6-14, 13-23 and 24 C), a gauge level',
+    (0x5B3, 'BatteryStateOfHealth'): 'confirmed: 59 %, same as 0x5BC and as 46.9 Ah of a new 30 kWh pack',
+    (0x5B3, 'BatteryGIDS'): 'confirmed: same as the current gids in 0x5BC, without the 375 mix-up; 1023 = no value. Use this one',
+    (0x5BC, 'LB_Remain_Capacity'): 'confirmed only when byte 5 bit 4 is 0; otherwise it is the size when new (375)',
+    (0x5BC, 'LB_New_Full_Capacity'): 'WRONG on this car: gives 330-1450 Wh (24 kWh layout)',
+    (0x5BC, 'LB_Average_Battery_Temperature'): 'WRONG on this car: gives 40-80 C with the pack at 6-24 C; a gauge level, see 0x5B3',
+    (0x5BC, 'LB_Capacity_Deterioration_Rate'): 'confirmed: state of health as the controller reports it, 59 %',
+    (0x5BC, 'LB_Remaining_Capaci_Segment_Swit'): 'WRONG BIT on this car: the switch between now and when new is byte 5 bit 4',
+    (0x5C5, 'Odometer'): 'confirmed: km (0.967 km of wheel speed per step)',
+    (0x5F9, 'SystemTimeHours'): 'NOT USABLE: differs from UTC by another amount on other days',
+    (0x5F9, 'SystemTimeMinutes'): 'NOT USABLE: differs from UTC by another amount on other days',
+}
+# Values that mean nothing on this car: kept in broadcast.json, not turned into readings by tools/leafdb.py.
+WRONG_SIGNALS = {(0x002, 'SteeringAngle'), (0x292, 'LeadAcidBatteryVoltage'), (0x5B3, 'BatteryPackTemperature'),
+                 (0x5BC, 'LB_Remain_Capacity'), (0x5BC, 'LB_New_Full_Capacity'),
+                 (0x5BC, 'LB_Average_Battery_Temperature')}
 WARN_WORDS = re.compile(r'warn|lamp|light|fail|error|fault|dtc|malf|alarm|tpms|tire|tyre|turtle|limit', re.I)
 
 
@@ -77,6 +133,7 @@ def parse_dbc(path, bus):
 
 
 def main():
+    used = set()
     car = parse_dbc(os.path.join(DBC_DIR, 'CAR-can_AZE0.dbc'), 'Car-CAN (AZE0 database)')
     ev = parse_dbc(os.path.join(DBC_DIR, 'EV-can_ZE0.dbc'), 'EV-CAN (ZE0 database)')
     out = []
@@ -91,17 +148,24 @@ def main():
                                                       for s in e['signals'])
         if ov.get('name') and not e.get('name'):
             e['name'] = ov['name']
+        for s in e['signals']:
+            if (fid, s['name']) in SIGNAL_CHECKS:
+                s['check'] = SIGNAL_CHECKS[(fid, s['name'])]
+                used.add((fid, s['name']))
+            if (fid, s['name']) in WRONG_SIGNALS:
+                s['wrong'] = True
         if 'this_car' in ov:
             e['this_car'] = ov['this_car']
         e['status'] = ov.get('status', 'database only' if fid not in SEEN else 'seen, not decoded')
         e['source'] = 'third_party/leaf_can_bus_messages' + (' + this car' if fid in SEEN else '')
         out.append(e)
+    assert used == set(SIGNAL_CHECKS), f'no such signal: {set(SIGNAL_CHECKS) - used}'
     evonly = [dict(v, seen_on_this_car=False, status='EV-CAN only (not on our cable)',
                    source='third_party/leaf_can_bus_messages/EV-can_ZE0.dbc',
                    warning=any(WARN_WORDS.search(s['name'] + ' ' + s.get('comment', '')) for s in v['signals']))
               for k, v in sorted(ev.items()) if k not in car and k not in SEEN]
     data = {'_about': 'Broadcast CAN frames: Car-CAN (OBD 6/14, what the logger reads) from CAR-can_AZE0.dbc merged '
-                      'with what was seen/confirmed on this 2010 ZE0, then EV-CAN-only frames for reference. '
+                      'with what was seen/confirmed on this car, then EV-CAN-only frames for reference. '
                       'Generated by tools/build_leaf_db.py; edit OVERLAY there, not this file.',
             'car_can': out, 'ev_can_only': evonly}
     with open(OUT, 'w') as f:
