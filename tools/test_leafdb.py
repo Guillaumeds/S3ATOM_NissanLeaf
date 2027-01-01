@@ -21,6 +21,21 @@ d.frame(T + 1, 0x765, bytes([0x21, 0x2F, 0x57, 0x05, 0x00, 0x40, 0, 0]))   # C17
 d.frame(T + 2, 0x79B, bytes([0x02, 0x21, 0x04, 0, 0, 0, 0, 0]))
 d.frame(T + 2, 0x7BB, bytes([0x10, 0x0D, 0x61, 0x04, 0x02, 0x5C, 0x0B, 0x02]))
 d.frame(T + 2, 0x7BB, bytes([0x21, 0x61, 0x0B, 0xFF, 0xFF, 0xFF, 0x02, 0x65]))
+# LBC group 1: pack current from bytes 8-11 (not 2-5), 12 V from 22-23 (a real answer, 31 Dec 2026)
+g1 = bytes.fromhex('6101FFFFF7CC0287FFFFF97FFFFFFFFF0A7E288A8BFF32CC038700FF0ABA00083E43000729A28000010000')
+d.frame(T + 2.5, 0x79B, bytes([0x02, 0x21, 0x01, 0, 0, 0, 0, 0]))
+d.frame(T + 2.5, 0x7BB, bytes([0x10, len(g1)]) + g1[:6])
+for n in range(6, len(g1), 7):
+    d.frame(T + 2.5, 0x7BB, bytes([0x20 | ((n - 6) // 7 + 1)]) + g1[n:n + 7])
+# climate 3 kW; gids: one frame with the gids left, one with the size when new; torque x speed; steering
+d.frame(T + 3, 0x510, bytes([0, 0, 0, 24, 0, 0, 0, 0]))
+d.frame(T + 3, 0x5BC, bytes.fromhex('15C0645076425FFF'))
+d.frame(T + 3, 0x5BC, bytes.fromhex('5DC0645076525FFF'))
+d.frame(T + 3, 0x180, bytes([0, 0, 0x06, 0x40, 0, 0, 0, 0]))   # no speed yet: no power
+d.frame(T + 3, 0x176, bytes([0, 0, 0x0B, 0xB8, 0, 0, 0]))      # 3000 rpm
+d.frame(T + 3, 0x180, bytes([0, 0, 0xF9, 0xC0, 0, 0, 0, 0]))   # -100 counts = -30.5 Nm
+d.frame(T + 3, 0x176, bytes([0xFF] * 4 + [0, 0, 0]))           # no value
+d.frame(T + 3, 0x002, bytes([0x9C, 0xFF, 0, 7, 0]))
 # a refused request
 d.frame(T + 3, 0x797, bytes([0x03, 0x22, 0x12, 0x03, 0, 0, 0, 0]))
 d.frame(T + 3, 0x79A, bytes([0x03, 0x7F, 0x22, 0x31, 0, 0, 0, 0]))
@@ -31,6 +46,14 @@ assert rd['tyre_fl_psi'][3] == 24.25, rd['tyre_fl_psi']
 assert rd['tyre_warning'][3] == 1
 assert rd['batt_temp1_c'][3] == 11 and rd['batt_temp2_c'][3] == 11, rd
 assert 'batt_temp3_c' not in rd  # FF = no sensor
+assert abs(rd['batt_current_a'][3] - -1665 / 1024) < 1e-4, rd['batt_current_a']
+assert rd['aux_12v_v'][3] == 13.004 and abs(rd['batt_volts'][3] - 358.39) < 1e-6, rd['batt_volts']
+assert rd['climate_kw'][3] == 3.0, rd['climate_kw']
+assert rd['gids'][1:] == [87, 87, 87, 1] and rd['gids_when_new'][3] == 375, rd['gids']
+assert rd['motor_kw'][4] == 1 and abs(rd['motor_kw'][3] - -9.5819) < 1e-3, rd['motor_kw']
+assert rd['motor_rpm'][1:] == [3000, 3000, 3000, 1]
+assert rd['steering_deg'][3] == -10
+assert not set(rd) & {'batt_current2_a', 'SteeringAngle', 'LB_Remain_Capacity'}
 assert an['LBC 21 04'][1].startswith('6104025C0B'), an
 assert an['VCM 22 12 03'][1] == '7F2231', an
 assert an['BCM 19 02 FF'][0] == 1
@@ -50,6 +73,13 @@ assert db.execute("SELECT last, unit FROM readings_explained WHERE key = 'tyre_f
 assert db.execute("SELECT reads FROM faults WHERE code = 'C1704'").fetchone() == (2,)
 assert db.execute("SELECT meaning FROM ref_dtc WHERE code = 'C1704'").fetchone()
 assert db.execute("SELECT COUNT(*) FROM meta_columns WHERE table_name = 'minutes'").fetchone() == (5,)
+# a redo takes out the old wrong readings, and nothing else
+db.execute("UPDATE minutes SET readings = json_patch(readings, '{\"batt_current2_a\":[1,1,1,1,1]}')")
+db.executescript('\n'.join(leafdb.redo_sql()))
+left = {k for k, in db.execute('SELECT key FROM readings')}
+assert not left & set(leafdb.STALE_KEYS) and 'tyre_fl_psi' in left and 'batt_volts' in left
+db.executescript(sql)
+assert db.execute("SELECT last FROM readings WHERE key = 'climate_kw'").fetchone() == (3.0,)
 # every key in a reading is explained in ref_keys
 assert not db.execute('SELECT key FROM readings WHERE key NOT IN (SELECT key FROM ref_keys)').fetchall()
 print('leafdb ok')

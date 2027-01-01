@@ -1,7 +1,7 @@
 # Leaf diagnostic database
 
 Machine-readable, so the logger firmware and `tools/leafdiag.py` can say what is wrong where. Every entry has a
-`source`; "confirmed" means checked on **this** car (it reports itself as an AZE0 with a 30 kWh battery; logger on OBD pins 6/14).
+`source`; "confirmed" means checked on **this** car (model year not settled, see the audit; logger on OBD pins 6/14).
 
 | File | What | Counts (18 Dec 2026) |
 |---|---|---|
@@ -32,7 +32,7 @@ Full check of every address on 1 January 2027, including the ones that are wrong
 - LBC (0x79B → 0x7BB) answers service 0x21 group reads through the gateway from OBD 6/14.
 - 0x385 tyre pressures (byte 3 = front left as the car registers it) and TPMS warning flags (byte 0 bit 4, byte 1 bit 2
   set while the low-pressure warning was on, 17–18 Dec 2026; clear 0x0C/0x00 on 13 Dec).
-- 0x510 climate power (the logger's scale reads double, see the audit), 0x54B climate on/off, 0x625 light state.
+- 0x510 climate power, 0x54B climate on/off, 0x625 light state.
 
 ## Not yet tested
 

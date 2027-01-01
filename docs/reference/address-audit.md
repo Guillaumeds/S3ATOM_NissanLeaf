@@ -5,12 +5,13 @@ Every address the logger decodes, checked against something independent: 539 rec
 "Confirmed" below means two independent readings agreed on this car. The per-signal result is also in the
 Status column of [leaf-database.md](leaf-database.md).
 
-**Nothing in the logger or the stored data has changed yet.** The wrong scales below are still what the screen,
-the status page and the database show.
+**Fixed in the logger and the decoder right after this audit**, and the database was decoded again from the raw
+files. One thing keeps the old figures: status reports (`status` table) from firmware 2026.12.18.64 and older. In
+those, multiply `batt_kw` by 0.730, halve `climate_kw`, and don't use `kw`.
 
-## Wrong, and used by us
+## Was wrong, and used by us
 
-| What | We use | Right | Effect |
+| What | We used | Right | Effect |
 |---|---|---|---|
 | Battery current, LBC `21 01` | bytes 2-5 / 1024 | **bytes 8-11 / 1024** | All battery current, power and energy figures were 37 % too high. Multiply old ones by 0.730 |
 | Heater + air-con power, `0x510` | byte 3 & 0x7F, x 0.25 kW | **(byte 3 >> 1) & 0x3F, x 0.25 kW** | Reads double. Halve old figures |
@@ -56,30 +57,45 @@ What is still open: with the second value the battery supplies about 20 % more t
 heater figure is the car's own estimate in 0.25 kW steps. Other open-source projects decode both current values
 without saying which one is right (OVMS uses neither). A clamp meter on the battery cable would be direct proof.
 
-## The car is not a 2010 ZE0
+## Each fix stands without knowing the model year
 
-Everything the control units say points to a later Leaf, built in the UK, with a **30 kWh** battery
-(sold in Europe from 2016). The project was told 2010, so this needs the owner's check against the registration papers.
+The owner says the car is a 2010; its control units say otherwise (next section). None of the fixes uses the year,
+the battery size or the chassis number. This is what each one rests on, all from this car's own recordings:
 
-| Evidence | 2010-2012 ZE0 | This car |
+| Fix | Evidence |
+|---|---|
+| Battery current | Regen over 100 % efficient with the old value, at every power level. For the old value to be right, the torque scale would have to be 37 % low, and the car would then weigh about 2,300 kg. The charge used (Ah x SOC change) agrees too |
+| Heater power | The VCM gives half the old figure (`22 11 51`). Parked, the battery would supply only 0.6 kW for every kW the old figure claims, which is impossible |
+| Gids | Two frames agree (`0x5B3` and the filtered `0x5BC`). The other half of the samples never changes |
+| Motor power | Torque equals the VCM's own torque, speed follows GPS, and battery power matches in both directions |
+| 12 V | The battery controller and the VCM measure the same voltage |
+| Steering angle | Follows the turn rate from GPS over 24,623 seconds of driving: correlation 0.93, against 0.00 for the old decoding. Positive = right. The scale gives a steering ratio of about 17:1, normal for a car |
+
+## Open: which model the car is
+
+**Not settled.** The owner says 2010. The control units answer like a later, UK-built car with a 30 kWh battery
+(sold in Europe from 2016). A replaced battery or control unit would also explain some of this, so the chassis
+number on the car or its papers decides it.
+
+| Evidence | 2010-2012 | What this car's units report |
 |---|---|---|
 | Chassis number from the VCM (`21 81`) | starts JN1 (Japan) | starts **SJN** (UK, where Leaf production began in 2013) |
-| Gear ratio, motor to wheels (`0x176`) | 7.94 | **8.19** |
+| Motor turns per wheel turn (`0x176`) | 7.94 | **8.19** |
 | `0x50A` length | 6 bytes | **8 bytes** ("only present in 2013+") |
 | `0x54A` byte 1 | 00 | **80** ("80 in 2013+") |
 | LBC `21 01` answer | 39 bytes after `61 01` (24 kWh) | **41 bytes** (30 kWh, per OVMS) |
 | Gids when new (`0x5BC`) | no such frame on 24 kWh packs | **375** x 80 Wh = 30 kWh |
-| State of health | 46.9 Ah of 66.2 Ah new = 71 % | 46.9 Ah of about 80 Ah new (OVMS figure for 30 kWh) = **59 %**, which is what the car itself reports |
 
-What follows:
+What depends on it:
 
-- The open `AZE0` database is the right one for this car. Earlier notes that "some signals don't decode because it
-  is a 2010 car" had the reason wrong.
-- Battery health is **59 %, not 71 %**. Energy when full is still about 17 kWh.
-- Nissan ran a service campaign (PC630, bulletin NTB18-039, North America, 2016-17 cars) because the 30 kWh
-  battery controller under-reported capacity. Whether this car's controller needs or already has that software is
-  unknown. Here the capacity figure agrees with the charge counted over the drives, and cell 18 really does sag,
-  so software alone does not explain the range.
+- **Battery health in %.** Capacity is 46.9 Ah and energy when full about 17 kWh, whatever the model. The battery
+  controller reports 59 % health, which means it compares with about 80 Ah (a new 30 kWh pack). Against a new 24 kWh
+  pack (66.2 Ah) the same 46.9 Ah would be 71 %. Use Ah and kWh, not the percentage.
+- Which manual fits, and whether Nissan's campaign for 30 kWh battery controllers that under-report capacity
+  (PC630, NTB18-039, North America) could matter. Here the capacity figure agrees with the charge counted over the
+  drives, and cell 18 really does sag, so software alone does not explain the range.
+
+The open `AZE0` database is used because its layouts match this car's frames in the tests above, not because of the year.
 
 ## Confirmed
 
@@ -92,6 +108,7 @@ What follows:
 | LBC `21 05` | bytes 23-24, signed, 0.25 A: the second current value again |
 | `0x176` | motor rpm, output rpm |
 | `0x180` | motor torque, 0.305 Nm per count |
+| `0x002` | steering angle, positive = right |
 | `0x174`, `0x421` | gear |
 | `0x284`, `0x354` | vehicle speed, 0.7 % below GPS. `0x280` and `0x355` are the dash speed, 2.8 % above GPS |
 | `0x385` | tyre pressures; byte 3 = front left (18 Dec 2026). The other three positions are open |

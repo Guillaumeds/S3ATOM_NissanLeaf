@@ -19,7 +19,8 @@
      "offset": 0.0,
      "unit": "ddeg",
      "comment": "Steering Angle LSB:MSB Left is negative Degrees = value/10 (3600 = 360.0deg)",
-     "check": "WRONG AS LISTED: low byte first and signed (byte 1, byte 0) / 10 = degrees; read that way it spans -616..+610"
+     "check": "WRONG AS LISTED: low byte first and signed (byte 1, byte 0) / 10 = degrees; read that way it spans -616..+610",
+     "wrong": true
     },
     {
      "name": "SteeringAngleChangeRate",
@@ -1393,7 +1394,8 @@
      "offset": 0.0,
      "unit": "dV",
      "comment": "Example, 7F = 12.7V",
-     "check": "WRONG: stays near 12.8 while the 12 V system moves 11.9-14.4 V. Use LBC group 1 bytes 22-23 / 1000"
+     "check": "WRONG: stays near 12.8 while the 12 V system moves 11.9-14.4 V. Use LBC group 1 bytes 22-23 / 1000",
+     "wrong": true
     },
     {
      "name": "Unknown_292_4",
@@ -2789,7 +2791,7 @@
    "comment": "VCM relay from A/C Auto Amp, to eyebrow display and A/V unit",
    "seen_on_this_car": true,
    "warning": false,
-   "this_car": "(byte 3 >> 1) & 0x3F x0.25 kW = climate power (heater + A/C), same as VCM 22 11 51. Byte 3 & 0x7F x0.25, used until Jan 2027, reads double",
+   "this_car": "(byte 3 >> 1) & 0x3F x0.25 kW = climate power (heater + A/C), same as VCM 22 11 51",
    "status": "confirmed",
    "source": "third_party/leaf_can_bus_messages + this car"
   },
@@ -3509,7 +3511,8 @@
      "offset": 0.0,
      "unit": "0.25C/bit",
      "comment": "Probably used to drive temp bars on cluster",
-     "check": "NOT A TEMPERATURE: only the steps 80, 100 and 120 (pack at 6-14, 13-23 and 24 C), a gauge level"
+     "check": "NOT A TEMPERATURE: only the steps 80, 100 and 120 (pack at 6-14, 13-23 and 24 C), a gauge level",
+     "wrong": true
     },
     {
      "name": "BatteryStateOfHealth",
@@ -3522,7 +3525,7 @@
      "offset": 0.0,
      "unit": "%",
      "comment": "Confirmed to contain State-Of-Health (SOH)",
-     "check": "confirmed: 59 %, same as 0x5BC and as 46.9 Ah of a new 30 kWh pack"
+     "check": "confirmed: 59 %, same as 0x5BC and as 46.9 Ah against a new 30 kWh pack (71 % against 24 kWh); model not settled"
     },
     {
      "name": "Unknown_5B3_4",
@@ -3620,7 +3623,8 @@
      "offset": 0.0,
      "unit": "gids",
      "comment": "LB_CAPR : Actual Engineering units for this value is 80Wh, ranging from 0->24000Wh More commonly reffered to as GIDS: 0-281 for 24kWh, 0-363 for 30kWh, 0-498 for 40kWh, 0-775 for 62kWh 1 LSB = 80WH LB_CAPR (aka 'gids') is an 80Wh resolution capacity indication used by the GOM and combined with LB_FULLCAP on gen1 Leafs to generate the capacity dashes behind the GOM.",
-     "check": "confirmed only when byte 5 bit 4 is 0; otherwise it is the size when new (375 = 30 kWh)"
+     "check": "confirmed only when byte 5 bit 4 is 0; otherwise it is the size when new (375)",
+     "wrong": true
     },
     {
      "name": "LB_New_Full_Capacity",
@@ -3633,7 +3637,8 @@
      "offset": 250.0,
      "unit": "wh",
      "comment": "LB_FULLCAP (Ranges from 20-24kWh)",
-     "check": "WRONG on this car: gives 330-1450 Wh (24 kWh layout)"
+     "check": "WRONG on this car: gives 330-1450 Wh (24 kWh layout)",
+     "wrong": true
     },
     {
      "name": "LB_Remaining_Capacity_Segment",
@@ -3658,7 +3663,8 @@
      "offset": -40.0,
      "unit": "degC",
      "comment": "LB_AVET Average of all temp measurements When battery temperature (LB_AVET) exceeds 55degC: Stop INV, Indicate error message",
-     "check": "WRONG on this car: gives 40-80 C with the pack at 6-24 C; a gauge level, see 0x5B3"
+     "check": "WRONG on this car: gives 40-80 C with the pack at 6-24 C; a gauge level, see 0x5B3",
+     "wrong": true
     },
     {
      "name": "LB_Capacity_Deterioration_Rate",
@@ -3671,7 +3677,7 @@
      "offset": 0.0,
      "unit": "%",
      "comment": "LB_SOH State of Health",
-     "check": "confirmed: state of health, 59 %"
+     "check": "confirmed: state of health as the controller reports it, 59 %"
     },
     {
      "name": "LB_Remaining_Capaci_Segment_Swit",

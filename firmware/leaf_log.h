@@ -281,8 +281,9 @@ static bool poll_sent_any_ = false;
 // LBC group answers for the status page (group 1..6), and whole-car battery power from group 1
 static uint8_t lbc_data_[6][256];
 static uint16_t lbc_len_[6];
-// kW, + = taken from the battery. Current: bytes 2-5 of the group 1 answer, signed big-endian, 1/1024 A
-// (- = discharge); voltage: bytes 20-21, 1/100 V. Checked on this car against the heater's own reading.
+// kW, + = taken from the battery. Current: bytes 8-11 of the group 1 answer, signed big-endian, 1/1024 A
+// (- = discharge); voltage: bytes 20-21, 1/100 V. Checked on this car against motor torque x speed. Bytes 2-5 hold
+// another current value that reads 37 % too high: don't use it (docs/reference/address-audit.md).
 static volatile float batt_kw = NAN;
 static volatile uint32_t batt_ms = 0;
 
@@ -408,8 +409,8 @@ static void poll_done_(bool ok) {
         lbc_len_[cur_ident_ - 1] = k;
         portEXIT_CRITICAL(&mux_);
         if (cur_ident_ == 1 && n >= 22 && rx_buf_[0] == 0x61 && rx_buf_[1] == 0x01) {
-          int32_t amps = (int32_t) (((uint32_t) rx_buf_[2] << 24) | ((uint32_t) rx_buf_[3] << 16) |
-                                    ((uint32_t) rx_buf_[4] << 8) | rx_buf_[5]);
+          int32_t amps = (int32_t) (((uint32_t) rx_buf_[8] << 24) | ((uint32_t) rx_buf_[9] << 16) |
+                                    ((uint32_t) rx_buf_[10] << 8) | rx_buf_[11]);
           float volts = ((rx_buf_[20] << 8) | rx_buf_[21]) / 100.0f;
           batt_kw = -volts * (amps / 1024.0f) / 1000.0f;
           batt_ms = now;

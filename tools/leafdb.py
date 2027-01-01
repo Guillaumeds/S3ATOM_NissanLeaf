@@ -18,6 +18,7 @@ What becomes a reading (a "key"):
 Every key is listed with its meaning in table ref_keys. Raw frames stay in R2 (bucket leaf-logs) for re-decoding.
 """
 import json
+import math
 import os
 import re
 import subprocess
@@ -130,7 +131,9 @@ TABLES = [
     ('meta_columns', 'Dictionary: what each column means.', [
         ('table_name', 'TEXT', None, 'Table or view'), ('column_name', 'TEXT', None, 'Column'),
         ('type', 'TEXT', None, 'SQLite type'), ('unit', 'TEXT', None, 'Unit'), ('about', 'TEXT', None, 'Meaning')]),
-    ('status', 'Status reports from the logger (every 30 s on Wi-Fi), JSON as sent. Kept 90 days.', [
+    ('status', 'Status reports from the logger (every 30 s on Wi-Fi), JSON as sent. Kept 90 days. '
+               'Reports from firmware 2026.12.18.64 and older: batt_kw x 0.730 is right, climate_kw reads double, '
+               'kw is a dash gauge.', [
         ('id', 'INTEGER', None, 'Row id'), ('ts', 'INTEGER', 'unix s', 'Server time'),
         ('device', 'TEXT', None, 'Logger name'), ('fw', 'TEXT', None, 'Firmware version'),
         ('data', 'TEXT', None, 'The report (JSON): live values, battery poll, diag poller state per unit')]),
@@ -167,9 +170,12 @@ def build_decoders(bc, car):
 
     def this_car_fn(s):
         def f(d):
+            w = s.get('when')
+            if w and (w['byte'] >= len(d) or d[w['byte']] & w['mask'] != w['value']):
+                return None
             if 'bits' in s:
                 v = sig_value(d, {'byte_order': 'motorola', 'start': s['bits'][0], 'len': s['bits'][1],
-                                  'signed': False, 'scale': 1, 'offset': 0})
+                                  'signed': s.get('signed', False), 'scale': 1, 'offset': 0})
                 if v is None:
                     return None
                 v = int(v)
@@ -177,7 +183,9 @@ def build_decoders(bc, car):
                 b, n = s['byte'], s.get('len', 1)
                 if b + n > len(d):
                     return None
-                v = int.from_bytes(d[b:b + n], 'little' if s.get('le') else 'big')
+                v = int.from_bytes(d[b:b + n], 'little' if s.get('le') else 'big', signed=s.get('signed', False))
+            if v == s.get('none_if'):
+                return None
             if 'mask' in s:
                 v &= s['mask']
                 if s.get('unit') == 'flag':
@@ -189,10 +197,13 @@ def build_decoders(bc, car):
 
     for s in car['signals']:
         i = _int(s['id'])
-        by_id.setdefault(i, []).append((s['key'], this_car_fn(s)))
+        by_id.setdefault(i, []).append((s['key'], this_car_fn(s), s.get('times_rpm', False)))
         lay = (f"bits {s['bits'][0]}+{s['bits'][1]} (big-endian, DBC numbering)" if 'bits' in s else
                f"byte {s['byte']}" + (f"-{s['byte'] + s['len'] - 1}" if s.get('len', 1) > 1 else '')) + \
-              (f", mask 0x{s['mask']:02X}" if 'mask' in s else '')
+              (f", mask 0x{s['mask']:02X}" if 'mask' in s else '') + \
+              (', low byte first' if s.get('le') else '') + (', signed' if s.get('signed') else '') + \
+              (f", only when byte {s['when']['byte']} & 0x{s['when']['mask']:02X} = 0x{s['when']['value']:02X}" if 'when' in s else '') + \
+              (' x 0x176 rpm x 2 pi / 60000' if s.get('times_rpm') else '')
         keys.append((s['key'], 'this_car', s['id'], lay, s.get('scale', 1), s.get('offset', 0), s.get('unit'),
                      s['desc'], s['status'], 'this car (data/leaf/this_car.json)'))
 
@@ -200,7 +211,7 @@ def build_decoders(bc, car):
         i = _int(m['id'])
         sel = next((s for s in m['signals'] if s.get('mux') == 'M'), None)
         for s in m['signals']:
-            if s['name'].startswith('Unknown') or s.get('mux') == 'M':
+            if s['name'].startswith('Unknown') or s.get('mux') == 'M' or s.get('wrong'):
                 continue
             mux = int(s['mux'][1:]) if s.get('mux') else None
 
@@ -210,7 +221,7 @@ def build_decoders(bc, car):
                 if mux is not None and (sel is None or sig_value(d, sel) != mux):
                     return None
                 return sig_value(d, s)
-            by_id.setdefault(i, []).append((s['name'], f))
+            by_id.setdefault(i, []).append((s['name'], f, False))
             lay = f"{s['byte_order']} start bit {s['start']}, {s['len']} bits" + (', signed' if s['signed'] else '') + \
                   (f", only when {sel['name']} = {mux}" if mux is not None and sel else '')
             keys.append((s['name'], 'broadcast', m['id'], lay, s['scale'], s['offset'], s.get('unit') or None,
@@ -253,6 +264,7 @@ class Decoder:
         self.minutes = {}          # minute -> {'r': {key: [sum, min, max, last, n]}, 'f': {id: [n, set, last]}, 'a': {}}
         self.faults = {}           # (unit, code) -> [detail, first, last, reads]
         self.frames = 0
+        self.rpm = (None, 0.0)     # motor rpm and when it was read, for readings that are torque x speed
         self.memo = {}
         self.last_req = {}         # unit -> request key
         self.isotp = {}            # rsp id -> [buffer, expected length, next sequence]
@@ -295,15 +307,22 @@ class Decoder:
             vals = self.memo.get(mk)
             if vals is None:
                 vals = []
-                for key, f in decs:
+                for key, f, times_rpm in decs:
                     v = f(data)
                     if v is not None:
-                        vals.append((key, v))
+                        vals.append((key, v, times_rpm))
                 if len(self.memo) > 200000:
                     self.memo.clear()
                 self.memo[mk] = vals
             r = m['r']
-            for key, v in vals:
+            for key, v, times_rpm in vals:
+                if key == 'motor_rpm':
+                    self.rpm = (v, t)
+                elif times_rpm:
+                    rpm, at = self.rpm
+                    if rpm is None or not 0 <= t - at < 0.5:
+                        continue
+                    v *= rpm * 2 * math.pi / 60000   # Nm x rpm -> kW
                 self._add(r, key, v)
         if 0x700 <= cid <= 0x7FF and data:
             if cid in self.units_by_req:
@@ -524,9 +543,21 @@ def fetch_log(log_id, key):
         return open(p, 'rb').read()
 
 
+# Readings that were stored wrong or under a name no longer used (until 1 Jan 2027). --redo takes them out of every
+# minute first: minutes merge key by key, so a key the decoder no longer gives would otherwise stay.
+STALE_KEYS = ['batt_current_a', 'batt_current2_a', 'climate_kw', 'motor_kw', 'motor_rpm', 'soc_pct', 'gids', 'SteeringAngle',
+              'LeadAcidBatteryVoltage', 'LB_Remain_Capacity', 'LB_New_Full_Capacity',
+              'LB_Average_Battery_Temperature', 'BatteryPackTemperature']
+
+
+def redo_sql():
+    return ['UPDATE minutes SET readings = json_remove(readings, %s);' % ', '.join(q(f'$.{k}') for k in STALE_KEYS),
+            'DELETE FROM faults;', 'DELETE FROM decoded_logs;']
+
+
 def sync(max_files, redo=False):
     if redo:  # decode every file again (after a decoder fix): minutes merge, faults are rebuilt
-        d1_file(['DELETE FROM faults;', 'DELETE FROM decoded_logs;'])
+        d1_file(redo_sql())
     todo = d1_query('SELECT l.id, l.device, l.boot_id, l.ts, l.r2_key FROM logs l LEFT JOIN decoded_logs d ON d.log_id = l.id '
                     f'WHERE d.log_id IS NULL ORDER BY l.id LIMIT {int(max_files)}')
     if not todo:

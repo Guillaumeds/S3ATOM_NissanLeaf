@@ -171,7 +171,7 @@ Dictionary: what each column means.
 
 ### `status`
 
-Status reports from the logger (every 30 s on Wi-Fi), JSON as sent. Kept 90 days.
+Status reports from the logger (every 30 s on Wi-Fi), JSON as sent. Kept 90 days. Reports from firmware 2026.12.18.64 and older: batt_kw x 0.730 is right, climate_kw reads double, kw is a dash gauge.
 
 | Column | Type | Unit | Meaning |
 |---|---|---|---|
@@ -200,9 +200,9 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 
 ## Reading keys
 
-298 keys. `this_car` decodes win where they disagree with the open database.
+295 keys. `this_car` decodes win where they disagree with the open database.
 
-### Checked on this car (12)
+### Checked on this car (15)
 
 | Key | From | Unit | Meaning | Status |
 |---|---|---|---|---|
@@ -211,11 +211,14 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | `tyre_4_psi` | 0x385 | psi | Tyre pressure, wheel not confirmed (database: rear left?) | pressure confirmed, position not |
 | `tyre_5_psi` | 0x385 | psi | Tyre pressure, wheel not confirmed (database: rear right?) | pressure confirmed, position not |
 | `tyre_warning` | 0x385 | flag | Low tyre pressure warning (byte 0 bit 4) | confirmed 17 Dec 2026 (set with the flat front left, clear on 13 Dec) |
-| `climate_kw` | 0x510 | kW | Heater + air con power (high-voltage side) | WRONG SCALE, reads double: the database (0.25 kW per bit of bits 1-6) and the VCM's own 22 11 51 both give half this. The 12 Dec 2026 check compared it with batt_current_a, which is itself 37 % too high. Halve it. Audit 1 Jan 2027 |
-| `motor_kw` | 0x260 | kW | Motor power (negative = regenerating) | a dashboard gauge value, not power: about 1.3 x the real motor power while driving and 3.5 x in regen. Use motor torque (0x180) x rpm. Audit 1 Jan 2027 |
-| `motor_rpm` | 0x176 | rpm | Motor shaft speed (65535 = no value) | confirmed 1 Jan 2027: constant 254.7 rpm per m/s of GPS speed |
-| `soc_pct` | 0x55B | % | Battery state of charge as the battery controller reports it (dash % is lower) | confirmed 1 Jan 2027: same as LBC group 1 to 0.1 % over 542,000 frames (1023 raw = no value) |
-| `gids` | 0x5BC | gids | Remaining energy in gids (nominally 80 Wh each). Only valid when byte 5 bit 4 is 0; when it is 1 the frame carries the full size when new, always 375 here | position confirmed 1 Jan 2027 (equals the gids in 0x5B3); half the samples are the constant 375, so averages are wrong |
+| `climate_kw` | 0x510 | kW | Heater + air con power as the car estimates it (the battery supplies about 20 % more) | confirmed 1 Jan 2027: same as VCM 22 11 51 (until then this read double) |
+| `motor_torque_nm` | 0x180 | Nm | Motor torque (negative = regenerating) | confirmed 1 Jan 2027 against VCM 22 11 28 |
+| `motor_kw` | 0x180 | kW | Motor power, torque x speed (negative = regenerating): 0x180 x 0.305 Nm x 0x176 rpm | confirmed 1 Jan 2027: 87-93 % of battery power in drive, 90-91 % back in regen (until then this was the 0x260 dash gauge) |
+| `motor_rpm` | 0x176 | rpm | Motor shaft speed | confirmed 1 Jan 2027: constant 254.7 rpm per m/s of GPS speed |
+| `soc_pct` | 0x55B | % | Battery state of charge as the battery controller reports it (dash % is lower) | confirmed 1 Jan 2027: same as LBC group 1 to 0.1 % over 542,000 frames |
+| `gids` | 0x5BC | gids | Remaining energy in gids (nominally 80 Wh each) | confirmed 1 Jan 2027: same as 0x5B3 (until then half the samples were gids_when_new) |
+| `gids_when_new` | 0x5BC | gids | Battery size when new in gids, as the battery controller reports it (375 would be a 30 kWh pack) | always 375 on this car |
+| `steering_deg` | 0x002 | deg | Steering wheel angle, positive = right | confirmed 1 Jan 2027 against the turn rate from GPS (correlation 0.93) |
 | `lights` | 0x625 | code | Exterior lights: 0x00 off, 0x40 parking, 0x50 dipped, 0x60 full beam | confirmed 13 Dec 2026 (light switch test) |
 | `climate_on` | 0x54B | code | Climate control state (0x08 = off; anything else on) | confirmed 12-13 Dec 2026 |
 
@@ -223,12 +226,12 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 
 | Key | From | Unit | Meaning | Status |
 |---|---|---|---|---|
-| `batt_current_a` | LBC 21 01 | A | First current value, + = charging, - = taking from the battery. Not true amps: multiply by 0.730, or use batt_current2_a | WRONG SCALE, reads 37 % too high. Disproved 1 Jan 2027: in regen it has the battery receiving 17-23 % more than the motor makes |
-| `batt_current2_a` | LBC 21 01 | A | Pack current, the one to use (+ = charging, - = taking from the battery) | confirmed 1 Jan 2027 against motor torque x speed, in drive and in regen, and against the charge used |
+| `batt_current_a` | LBC 21 01 | A | Pack current, + = charging, - = taking from the battery | confirmed 1 Jan 2027 against motor torque x speed, in drive and in regen, and against the charge used (until then bytes 2-5 were used, 37 % too high) |
+| `aux_12v_v` | LBC 21 01 | V | 12 V supply at the battery controller | confirmed 1 Jan 2027 against VCM 22 11 03 |
 | `batt_volts` | LBC 21 01 | V | Pack voltage | confirmed: equals the sum of the 96 cells |
 | `batt_hx_pct` | LBC 21 01 | % | Hx (LeafSpy's conductance figure) | LeafSpy layout |
 | `batt_soc_pct` | LBC 21 01 | % | State of charge (battery controller) | confirmed 1 Jan 2027: same as broadcast 0x55B |
-| `batt_ah` | LBC 21 01 | Ah | Capacity now (a new 30 kWh pack is about 80 Ah) | 47.2 Ah on 12 Dec, 46.9 Ah on 31 Dec 2026; agrees with the car's own 59 % health and with the charge counted with batt_current2_a |
+| `batt_ah` | LBC 21 01 | Ah | Capacity now (new: 66.2 Ah for a 24 kWh pack, about 80 Ah for 30 kWh) | 47.2 Ah on 12 Dec, 46.9 Ah on 31 Dec 2026; agrees with the car's own 59 % health and with the charge counted with batt_current_a |
 | `cell_01_v` | LBC 21 02 | V | Cell voltage 1 (keys cell_01_v ... cell_96_v) | confirmed 1 Jan 2027: the 96 add up to the pack voltage; highest and lowest match LBC group 3 |
 | `batt_temp1_c` | LBC 21 04 | C | Pack temperature sensor (this pack has 3: sensor 3 is not fitted) 1 | confirmed 1 Jan 2027 against the raw sensor resistance in the same answer |
 | `batt_temp2_c` | LBC 21 04 | C | Pack temperature sensor (this pack has 3: sensor 3 is not fitted) 2 | confirmed 1 Jan 2027 against the raw sensor resistance in the same answer |
@@ -247,11 +250,10 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | `gps_sats` | gps | count | Satellites used | measured |
 | `gps_hdop` | gps |  | Horizontal dilution of precision (lower = better) | measured |
 
-### Open Leaf database (broadcast signals) (173)
+### Open Leaf database (broadcast signals) (167)
 
 | Key | From | Unit | Meaning | Status |
 |---|---|---|---|---|
-| `SteeringAngle` | 0x002 | ddeg | [x002] Steering Angle LSB:MSB Left is negative Degrees = value/10 (3600 = 360.0deg) | WRONG AS LISTED: low byte first and signed (byte 1, byte 0) / 10 = degrees; read that way it spans -616..+610 |
 | `SteeringAngleChangeRate` | 0x002 |  | [x002] | from the open database, message seen on this car |
 | `SteeringSensorHearbeat` | 0x002 |  | [x002] Heartbeat or CRC, yet to be confirmed Very active (00-ff) | from the open database, message seen on this car |
 | `BitmaskABS` | 0x130 |  | Bit5 = 1 = Traction control off? | from the open database, not seen on this car |
@@ -287,7 +289,6 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | `Wheel_Speed_RR` | 0x285 | km/h | [x285] | plausible: agrees with the vehicle speed |
 | `Wheel_Speed_RL` | 0x285 | km/h | [x285] | plausible: agrees with the vehicle speed |
 | `NotUsed_285_4_5` | 0x285 |  | [x285] 284 contains speed, this message left empty | from the open database, message seen on this car |
-| `LeadAcidBatteryVoltage` | 0x292 | dV | [x292] Example, 7F = 12.7V | WRONG: stays near 12.8 while the 12 V system moves 11.9-14.4 V. Use LBC group 1 bytes 22-23 / 1000 |
 | `FrictionBrakePressure` | 0x292 |  | [x292] Measured to provide the same braking force as 55 regen motor amps (cc180.23) per tick | from the open database, message seen on this car |
 | `SteeringWheelForce` | 0x300 |  | [x300] Steering force applied to wheel | from the open database, message seen on this car |
 | `VehicleSpeedABS` | 0x354 | pulses | [x354_Brake_GeneralData] | confirmed: / 100 = km/h, same as 0x284 |
@@ -350,18 +351,14 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | `LB_RefusetoSleep` | 0x55B | MODEMASK | [x55B] 00 = reserved 01 = RefuseToSleep 10 = ReadyToSleep 11 = reserved | from the open database, message seen on this car |
 | `RangeInstrument` | 0x5A9 |  | [x5A9] OVMS sets nl_range from this with the following formula nl_range = d[1] << 4 / d[2] >> 4; m_range_instrument->SetValue(nl_range / 5, Kilometers); TODO, s | plausible: / 10 = km on the dash (OVMS formula), follows the dash %; 8191 = no value |
 | `BatteryLevelLessThan2kw_related` | 0x5A9 |  | [x5A9] | from the open database, message seen on this car |
-| `BatteryPackTemperature` | 0x5B3 | 0.25C/bit | [x5B3_VCM_HMI_GeneralData3] Probably used to drive temp bars on cluster | NOT A TEMPERATURE: only the steps 80, 100 and 120 (pack at 6-14, 13-23 and 24 C), a gauge level |
-| `BatteryStateOfHealth` | 0x5B3 | % | [x5B3_VCM_HMI_GeneralData3] Confirmed to contain State-Of-Health (SOH) | confirmed: 59 %, same as 0x5BC and as 46.9 Ah of a new 30 kWh pack |
+| `BatteryStateOfHealth` | 0x5B3 | % | [x5B3_VCM_HMI_GeneralData3] Confirmed to contain State-Of-Health (SOH) | confirmed: 59 %, same as 0x5BC and as 46.9 Ah against a new 30 kWh pack (71 % against 24 kWh); model not settled |
 | `BatteryGIDS` | 0x5B3 | GIDs | [x5B3_VCM_HMI_GeneralData3] A GID is a measure used by the LEAF internally, and seems to be roughly equivalent to about 80 watt-hours. A new 24kWh LEAF will cha | confirmed: same as the current gids in 0x5BC, without the 375 mix-up; 1023 = no value. Use this one |
 | `BatteryAvailableChargeBars` | 0x5B3 | - | [x5B3_VCM_HMI_GeneralData3] 0-240 | from the open database, message seen on this car |
 | `MuxedCapacityAndSOH` | 0x5B3 |  | [x5B3_VCM_HMI_GeneralData3] Possibly capacity bargraph when D0=FE; SOH otherwise. TODO: Add mux to this message after testing | from the open database, message seen on this car |
 | `FullChargeTime` | 0x5B3 |  | [x5B3_VCM_HMI_GeneralData3] | from the open database, message seen on this car |
 | `FullChargeTimeMux` | 0x5B3 |  | [x5B3_VCM_HMI_GeneralData3] | from the open database, message seen on this car |
-| `LB_Remain_Capacity` | 0x5BC | gids | [x5BC] LB_CAPR : Actual Engineering units for this value is 80Wh, ranging from 0->24000Wh More commonly reffered to as GIDS: 0-281 for 24kWh, 0-363 for 30kWh, 0 | confirmed only when byte 5 bit 4 is 0; otherwise it is the size when new (375 = 30 kWh) |
-| `LB_New_Full_Capacity` | 0x5BC | wh | [x5BC] LB_FULLCAP (Ranges from 20-24kWh) | WRONG on this car: gives 330-1450 Wh (24 kWh layout) |
 | `LB_Remaining_Capacity_Segment` | 0x5BC | dash bars | [x5BC] Capacity bars | from the open database, message seen on this car |
-| `LB_Average_Battery_Temperature` | 0x5BC | degC | [x5BC] LB_AVET Average of all temp measurements When battery temperature (LB_AVET) exceeds 55degC: Stop INV, Indicate error message | WRONG on this car: gives 40-80 C with the pack at 6-24 C; a gauge level, see 0x5B3 |
-| `LB_Capacity_Deterioration_Rate` | 0x5BC | % | [x5BC] LB_SOH State of Health | confirmed: state of health, 59 % |
+| `LB_Capacity_Deterioration_Rate` | 0x5BC | % | [x5BC] LB_SOH State of Health | confirmed: state of health as the controller reports it, 59 % |
 | `LB_Output_Power_Limit_Reason` | 0x5BC | Modemask | [x5BC] 000 = Normal 001 = Capacity Drop 010 = LBC Malfunction 011 = High Temperature 100 = Low Temperature 101 = reserved 110 = reserved 111 = reserved | from the open database, message seen on this car |
 | `LB_Capacity_Bal_Complete_Flag` | 0x5BC | Modemask | [x5BC] | from the open database, message seen on this car |
 | `LB_Remain_charge_time_condition` | 0x5BC | Modemask | [x5BC] Mux for LB_Remain_charge_time 00000b = Quick charge 01001b = Normal Charge 200V SOC100% 01010b = Normal Charge 200V SOC80% 10001b = Normal Charge 100V SO | from the open database, message seen on this car |

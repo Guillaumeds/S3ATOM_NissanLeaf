@@ -75,8 +75,8 @@ Since Stage 2 (firmware 2026.12.11.10) it also shows:
   the other pin as TX only after valid NMEA arrives. *GPS status* names the pin it found; "looking for the GPS"
   that never ends means no data on either pin (wiring or GPS power).
 - **CAN** (Car-CAN, 500 kbit/s, listen-only: never transmits or acknowledges): status, frames/s, total frames,
-  distinct IDs seen, and *Motor speed (0x176)* / *Motor power (0x260)*, both decoded from the AZE0 database and
-  unverified on the 2010 ZE0 until checked against a drive. "No frames yet" is expected while the OBD cable is
+  distinct IDs seen, and *Motor speed* (0x176) / *Motor power* (0x180 torque x speed), both checked against
+  recorded drives (docs/reference/address-audit.md). "No frames yet" is expected while the OBD cable is
   not plugged into a car that is on.
 
 ## 5. Flash layout (fixed by the first install)

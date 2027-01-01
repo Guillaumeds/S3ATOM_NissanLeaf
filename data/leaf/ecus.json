@@ -1,5 +1,5 @@
 {
-  "_about": "Diagnostic addresses of the Leaf's control units (request ID -> response ID, 11-bit CAN). 'status' is about THIS car (AZE0, logger on OBD pins 6/14): confirmed = it answered us; unconfirmed = from open sources only. Never send anything but read requests (service 0x21 / 0x22 reads, DTC reads). Clearing codes (KWP 0x14 / UDS 0x14) or any write is out of scope.",
+  "_about": "Diagnostic addresses of the Leaf's control units (request ID -> response ID, 11-bit CAN). 'status' is about THIS car (logger on OBD pins 6/14): confirmed = it answered us; unconfirmed = from open sources only. Never send anything but read requests (service 0x21 / 0x22 reads, DTC reads). Clearing codes (KWP 0x14 / UDS 0x14) or any write is out of scope.",
   "_sources": {
     "dala": "dalathegreat/leaf_can_bus_messages README, table 'What about active CAN-polling?' (generation-wide; ZE0-only: SHIFT) - third_party/leaf_can_bus_messages/README.md",
     "ovms": "OVMS vehicle_nissanleaf (MIT) - third_party/ovms-vehicle_nissanleaf/src/vehicle_nissanleaf.cpp: BMS 0x79B/0x7BB, CHARGER(VCM) 0x797/0x79A, comment 'other pairs 743/763 744/764 745/765 784/78C 792/793 79D/7BD'",

@@ -238,7 +238,7 @@ display:
         float hk = leaf_can::climate_kw;
         bool hv = !std::isnan(hk);
         bool hon = hv && hk >= 0.25f;
-        Color band = !hon ? Color(64, 64, 64) : hk <= 1.0f ? id(c_ok) : hk <= 3.0f ? id(c_warn) : id(c_bad);
+        Color band = !hon ? Color(64, 64, 64) : hk <= 0.5f ? id(c_ok) : hk <= 1.5f ? id(c_warn) : id(c_bad);
         Color fg = hon ? black : white;
         it.filled_rectangle(0, 128, 320, 58, band);
         if (hv) it.printf(8, 157, id(font_huge), fg, TextAlign::CENTER_LEFT, "%.1f", hk);
@@ -246,11 +246,11 @@ display:
         it.print(hv && hk >= 10 ? 140 : 112, 166, id(font_small), fg, "kW");
         it.print(312, 132, id(font_big), fg, TextAlign::TOP_RIGHT, "HEATER");
         it.print(312, 162, id(font_small), fg, TextAlign::TOP_RIGHT,
-                 !hv ? "no reading" : !hon ? "off" : hk <= 1.0f ? "low" : hk <= 3.0f ? "medium" : "high");
-        // In range: the car uses about 0.15 kWh per km (measured 12 Dec 2026 at 50-70 km/h), so the
-        // heater costs 1 km of range every 9 / kW minutes.
+                 !hv ? "no reading" : !hon ? "off" : hk <= 0.5f ? "low" : hk <= 1.5f ? "medium" : "high");
+        // In range: the car uses about 0.15 kWh per km (measured Dec 2026 at 50-70 km/h), so the
+        // heater costs 1 km of range every 9 / kW minutes. The battery supplies about 1.2 x the car's heater figure.
         if (hon) {
-          float m = 9.0f / hk;
+          float m = 9.0f / (hk * 1.2f);
           std::string ms = m < 10 && fabsf(m - roundf(m)) >= 0.05f ? str_sprintf("%.1f", m) : str_sprintf("%.0f", m);
           it.printf(8, 192, id(font_small), white, "Uses 1 km of range every %s min", ms.c_str());
         } else if (hv) {
@@ -261,7 +261,7 @@ display:
         bool parked = (std::isnan(mk) || fabsf(mk) < 0.1f) && (std::isnan(sp) || sp < 2);
         if (fresh && parked)
           it.printf(8, 216, id(font_small), id(c_grey), "Lights, radio, demist etc: %.1f kW",
-                    std::max(0.0f, leaf_log::batt_kw - (hv ? hk : 0.0f)));
+                    std::max(0.0f, leaf_log::batt_kw - (hv ? hk * 1.2f : 0.0f)));
         else if (fresh)
           it.printf(8, 216, id(font_small), id(c_grey), "Whole car now: %.1f kW", (float) leaf_log::batt_kw);
       } else {
@@ -557,13 +557,13 @@ sensor:
     update_interval: 10s
     lambda: return leaf_can::ids_seen;
   - platform: template
-    name: Motor speed (0x176, unverified)
+    name: Motor speed
     unit_of_measurement: rpm
     accuracy_decimals: 0
     update_interval: 1s
     lambda: return leaf_can::motor_rpm;
   - platform: template
-    name: Motor power (0x260, unverified)
+    name: Motor power
     unit_of_measurement: kW
     accuracy_decimals: 2
     update_interval: 1s

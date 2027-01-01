@@ -25,8 +25,7 @@ OVERLAY = {
             'this_car': 'Tyre pressures bytes 2-5 x0.25 psi, 0 = no reading yet. Byte 3 = front left (car display, '
                         '18 Dec 2026). Warning flags: byte 0 0x0C->0x1C and byte 1 0x00->0x04 when the FL tyre went '
                         'low (17 Dec 2026).', 'status': 'confirmed'},
-    0x510: {'this_car': '(byte 3 >> 1) & 0x3F x0.25 kW = climate power (heater + A/C), same as VCM 22 11 51. Byte 3 & 0x7F '
-                        'x0.25, used until Jan 2027, reads double',
+    0x510: {'this_car': '(byte 3 >> 1) & 0x3F x0.25 kW = climate power (heater + A/C), same as VCM 22 11 51',
             'status': 'confirmed'},
     0x54B: {'this_car': 'byte 1 == 0x08 -> climate off; confirmed 12-13 Dec 2026', 'status': 'confirmed'},
     0x625: {'warning': True,
@@ -73,17 +72,21 @@ SIGNAL_CHECKS = {
     (0x55B, 'LB_IR_Sensor_Wave_Voltage'): 'confirmed: insulation sensor, same as LBC group 1 bytes 24-25',
     (0x5A9, 'RangeInstrument'): 'plausible: / 10 = km on the dash (OVMS formula), follows the dash %; 8191 = no value',
     (0x5B3, 'BatteryPackTemperature'): 'NOT A TEMPERATURE: only the steps 80, 100 and 120 (pack at 6-14, 13-23 and 24 C), a gauge level',
-    (0x5B3, 'BatteryStateOfHealth'): 'confirmed: 59 %, same as 0x5BC and as 46.9 Ah of a new 30 kWh pack',
+    (0x5B3, 'BatteryStateOfHealth'): 'confirmed: 59 %, same as 0x5BC and as 46.9 Ah against a new 30 kWh pack (71 % against 24 kWh); model not settled',
     (0x5B3, 'BatteryGIDS'): 'confirmed: same as the current gids in 0x5BC, without the 375 mix-up; 1023 = no value. Use this one',
-    (0x5BC, 'LB_Remain_Capacity'): 'confirmed only when byte 5 bit 4 is 0; otherwise it is the size when new (375 = 30 kWh)',
+    (0x5BC, 'LB_Remain_Capacity'): 'confirmed only when byte 5 bit 4 is 0; otherwise it is the size when new (375)',
     (0x5BC, 'LB_New_Full_Capacity'): 'WRONG on this car: gives 330-1450 Wh (24 kWh layout)',
     (0x5BC, 'LB_Average_Battery_Temperature'): 'WRONG on this car: gives 40-80 C with the pack at 6-24 C; a gauge level, see 0x5B3',
-    (0x5BC, 'LB_Capacity_Deterioration_Rate'): 'confirmed: state of health, 59 %',
+    (0x5BC, 'LB_Capacity_Deterioration_Rate'): 'confirmed: state of health as the controller reports it, 59 %',
     (0x5BC, 'LB_Remaining_Capaci_Segment_Swit'): 'WRONG BIT on this car: the switch between now and when new is byte 5 bit 4',
     (0x5C5, 'Odometer'): 'confirmed: km (0.967 km of wheel speed per step)',
     (0x5F9, 'SystemTimeHours'): 'NOT USABLE: differs from UTC by another amount on other days',
     (0x5F9, 'SystemTimeMinutes'): 'NOT USABLE: differs from UTC by another amount on other days',
 }
+# Values that mean nothing on this car: kept in broadcast.json, not turned into readings by tools/leafdb.py.
+WRONG_SIGNALS = {(0x002, 'SteeringAngle'), (0x292, 'LeadAcidBatteryVoltage'), (0x5B3, 'BatteryPackTemperature'),
+                 (0x5BC, 'LB_Remain_Capacity'), (0x5BC, 'LB_New_Full_Capacity'),
+                 (0x5BC, 'LB_Average_Battery_Temperature')}
 WARN_WORDS = re.compile(r'warn|lamp|light|fail|error|fault|dtc|malf|alarm|tpms|tire|tyre|turtle|limit', re.I)
 
 
@@ -137,6 +140,8 @@ def main():
             if (fid, s['name']) in SIGNAL_CHECKS:
                 s['check'] = SIGNAL_CHECKS[(fid, s['name'])]
                 used.add((fid, s['name']))
+            if (fid, s['name']) in WRONG_SIGNALS:
+                s['wrong'] = True
         if 'this_car' in ov:
             e['this_car'] = ov['this_car']
         e['status'] = ov.get('status', 'database only' if fid not in SEEN else 'seen, not decoded')
