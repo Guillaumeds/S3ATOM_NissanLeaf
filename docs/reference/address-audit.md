@@ -1,0 +1,132 @@
+# Address audit, 1 January 2027
+
+Every address the logger decodes, checked against something independent: 539 recorded files from 11 to
+31 December 2026 (drives, charging, parked), the car's other control units, GPS, and open-source decoders.
+"Confirmed" below means two independent readings agreed on this car. The per-signal result is also in the
+Status column of [leaf-database.md](leaf-database.md).
+
+**Nothing in the logger or the stored data has changed yet.** The wrong scales below are still what the screen,
+the status page and the database show.
+
+## Wrong, and used by us
+
+| What | We use | Right | Effect |
+|---|---|---|---|
+| Battery current, LBC `21 01` | bytes 2-5 / 1024 | **bytes 8-11 / 1024** | All battery current, power and energy figures were 37 % too high. Multiply old ones by 0.730 |
+| Heater + air-con power, `0x510` | byte 3 & 0x7F, x 0.25 kW | **(byte 3 >> 1) & 0x3F, x 0.25 kW** | Reads double. Halve old figures |
+| Gids, `0x5BC` | every frame | **only frames with byte 5 bit 4 = 0**, or `0x5B3` bytes 4-5 | Half the samples are a constant 375 (the size when new), so averages are wrong |
+| Motor power, `0x260` | as kW | **torque x speed**: `0x180` x 0.305 Nm x `0x176` rpm x 2 pi / 60 | `0x260` is a dash gauge: 1.3 x real power in drive, 3.5 x in regen |
+| 12 V battery, `0x292` byte 3 | / 10 V | **LBC `21 01` bytes 22-23 / 1000 V** | `0x292` stays near 12.8 while the real voltage moves 11.9-14.4 V |
+| Steering angle, `0x002` | bytes 0-1, high byte first, unsigned | **low byte first, signed, / 10 degrees** | Stored values are meaningless |
+| Battery temperature, `0x5BC` byte 3 and `0x5B3` byte 0 | degrees | **LBC `21 04`** | Only a three-step gauge level |
+| Pack size, `0x5BC` `LB_New_Full_Capacity` | Wh | nothing | 24 kWh layout, gives 330-1450 Wh here |
+
+## Why the first battery current is wrong
+
+The battery answers with two current values. They move together: the second is 0.730 x the first on every day
+recorded. So only one can be in real amps.
+
+**Test: motor power.** Motor torque (`0x180`, which matches the VCM's `22 11 28` in Nm) times motor speed gives
+mechanical power without using the battery at all. The torque scale was checked separately: fitted to how the car
+accelerates, it gives a mass of 1,679 kg, about what a Leaf with a driver weighs. Battery power below has the heater and
+0.4 kW for the 12 V system taken off.
+
+| | Motor power | n | Efficiency with the first value | Efficiency with the second value |
+|---|---|---|---|---|
+| Driving | 3-8 kW | 5,725 | 62 % | 87 % |
+| Driving | 8-15 kW | 4,915 | 66 % | 91 % |
+| Driving | 15-25 kW | 1,894 | 67 % | 93 % |
+| Driving | 25-60 kW | 297 | 68 % | 93 % |
+| Slowing down | 3-8 kW | 3,450 | **117 %** | 90 % |
+| Slowing down | 8-15 kW | 1,558 | **122 %** | 91 % |
+| Slowing down | 15-40 kW | 328 | **124 %** | 91 % |
+
+With the first value the battery would receive more power than the motor makes, which is impossible.
+
+**Test: charge used.** Over the drives the first value adds up to 161 Ah, the second to 118 Ah. The battery's own
+state of charge says 113 Ah.
+
+**Test: home charging.** The first value gives 2.2-2.5 kW into the battery, the second 1.6-1.8 kW. The second fits
+a 3-pin plug better.
+
+**Why we got it wrong.** On 12 December the first value was "confirmed" against the heater power in `0x510`. That
+figure reads double, so it pointed to the higher current.
+
+What is still open: with the second value the battery supplies about 20 % more than the heater figure says. The
+heater figure is the car's own estimate in 0.25 kW steps. Other open-source projects decode both current values
+without saying which one is right (OVMS uses neither). A clamp meter on the battery cable would be direct proof.
+
+## The car is not a 2010 ZE0
+
+Everything the control units say points to a later Leaf, built in the UK, with a **30 kWh** battery
+(sold in Europe from 2016). The project was told 2010, so this needs the owner's check against the registration papers.
+
+| Evidence | 2010-2012 ZE0 | This car |
+|---|---|---|
+| Chassis number from the VCM (`21 81`) | starts JN1 (Japan) | starts **SJN** (UK, where Leaf production began in 2013) |
+| Gear ratio, motor to wheels (`0x176`) | 7.94 | **8.19** |
+| `0x50A` length | 6 bytes | **8 bytes** ("only present in 2013+") |
+| `0x54A` byte 1 | 00 | **80** ("80 in 2013+") |
+| LBC `21 01` answer | 39 bytes after `61 01` (24 kWh) | **41 bytes** (30 kWh, per OVMS) |
+| Gids when new (`0x5BC`) | no such frame on 24 kWh packs | **375** x 80 Wh = 30 kWh |
+| State of health | 46.9 Ah of 66.2 Ah new = 71 % | 46.9 Ah of about 80 Ah new (OVMS figure for 30 kWh) = **59 %**, which is what the car itself reports |
+
+What follows:
+
+- The open `AZE0` database is the right one for this car. Earlier notes that "some signals don't decode because it
+  is a 2010 car" had the reason wrong.
+- Battery health is **59 %, not 71 %**. Energy when full is still about 17 kWh.
+- Nissan ran a service campaign (PC630, bulletin NTB18-039, North America, 2016-17 cars) because the 30 kWh
+  battery controller under-reported capacity. Whether this car's controller needs or already has that software is
+  unknown. Here the capacity figure agrees with the charge counted over the drives, and cell 18 really does sag,
+  so software alone does not explain the range.
+
+## Confirmed
+
+| Source | Signals |
+|---|---|
+| LBC `21 01` | voltage 20-21 (equals the cells added up), 12 V supply 22-23, insulation 24-25, SOC 31-33 (equals `0x55B`), capacity 35-37 |
+| LBC `21 02` | 96 cells; also pack voltage in bytes 194-195. Bytes 196-197 (bus voltage) plausible |
+| LBC `21 03` | highest cell 12-13, lowest cell 14-15, mV. Bytes 4-5: raw current sensor count |
+| LBC `21 04` | temperatures in bytes 4, 7, 13; sensor 3 (byte 10) not fitted |
+| LBC `21 05` | bytes 23-24, signed, 0.25 A: the second current value again |
+| `0x176` | motor rpm, output rpm |
+| `0x180` | motor torque, 0.305 Nm per count |
+| `0x174`, `0x421` | gear |
+| `0x284`, `0x354` | vehicle speed, 0.7 % below GPS. `0x280` and `0x355` are the dash speed, 2.8 % above GPS |
+| `0x385` | tyre pressures; byte 3 = front left (18 Dec 2026). The other three positions are open |
+| `0x510` byte 7, `0x54A` byte 7 | outside temperature |
+| `0x55B` | SOC, insulation sensor |
+| `0x5B3`, `0x5BC` | state of health, gids |
+| `0x5C5` | odometer in km |
+| `0x625`, `0x54B` | lights, climate on/off (tests of 12-13 Dec 2026) |
+
+VCM answers that decode as the open projects say: `22 11 02` speed, `11 03` 12 V (x 0.08), `11 28` torque (/ 64 Nm),
+`11 46` motor power (x 40 W, drive only, 0 in regen), `11 51` climate power (x 0.25 kW), `11 56` gear, `11 5D` outside
+temperature (/ 2 - 40). Plausible, nothing to compare with: `11 52` other 12 V loads (x 0.1 kW), `11 83` 12 V current
+(/ 256 A), `12 03` fast charges (293) and `12 05` normal charges (3,831).
+
+All 16 control units in `data/leaf/ecus.json` with a response address answered on it.
+
+## Not confirmed
+
+- About 120 broadcast signals have no independent reading to compare with (door, lock and indicator bits, brake
+  force, battery history in `0x5C0`, charge time). They are marked "from the open database" in
+  [leaf-database.md](leaf-database.md). None feeds the screen or an energy figure.
+- `0x5A9` range / 10 = km follows the dash percentage, but nobody has compared it with the number on the dash.
+- `0x5F9` clock: differs from UTC by another amount on other days. Use GPS time.
+- LBC `21 01` bytes 28-29 ("Hx", 27.5): position as in OVMS, meaning not checked.
+- LBC `21 03` bytes 8-11 and most of `21 05`: unknown.
+- `22 12 48`, which an open project lists as battery current in 0.5 A steps, was never reached by the scan. It would
+  be a third opinion.
+
+## Sources
+
+- OVMS Leaf code, in `third_party/ovms-vehicle_nissanleaf` (group 1 lengths per battery, gids, TPMS)
+- [dalathegreat/leaf_can_bus_messages](https://github.com/dalathegreat/leaf_can_bus_messages), in `third_party/`
+- [Battery-Emulator Leaf code](https://github.com/dalathegreat/Battery-Emulator) (0x5BC byte 5 bit 4, "only the
+  30/40/62kWh packs have this mux") and its [PR 3017](https://github.com/dalathegreat/Battery-Emulator/pull/3017) (both currents)
+- [OBDb/Nissan-Leaf](https://github.com/OBDb/Nissan-Leaf) and
+  [py-nissan-leaf-obd-ble](https://pypi.org/project/py-nissan-leaf-obd-ble/) (VCM answers)
+- [Nissan: 50,000th UK-built Leaf](https://europe.nissannews.com/releases/release-145215) (UK production from 2013, 30 kWh in 2016)
+- [NTB18-039 / PC630](https://static.nhtsa.gov/odi/tsbs/2018/MC-10143139-9999.pdf) (30 kWh controller software)

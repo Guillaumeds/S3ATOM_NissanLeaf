@@ -207,15 +207,15 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | Key | From | Unit | Meaning | Status |
 |---|---|---|---|---|
 | `tyre_fl_psi` | 0x385 | psi | Tyre pressure front left | confirmed 18 Dec 2026: the car's warning screen showed front left while this byte read low |
-| `tyre_2_psi` | 0x385 | psi | Tyre pressure, wheel not confirmed (database: front left?) | pressure confirmed, position not |
+| `tyre_2_psi` | 0x385 | psi | Tyre pressure, wheel not confirmed (front right if the front pair is simply swapped in the database) | pressure confirmed, position not |
 | `tyre_4_psi` | 0x385 | psi | Tyre pressure, wheel not confirmed (database: rear left?) | pressure confirmed, position not |
 | `tyre_5_psi` | 0x385 | psi | Tyre pressure, wheel not confirmed (database: rear right?) | pressure confirmed, position not |
 | `tyre_warning` | 0x385 | flag | Low tyre pressure warning (byte 0 bit 4) | confirmed 17 Dec 2026 (set with the flat front left, clear on 13 Dec) |
-| `climate_kw` | 0x510 | kW | Heater + air con power (high-voltage side) | confirmed 12 Dec 2026 against the battery's own measurement (the database's bit layout gives half this) |
-| `motor_kw` | 0x260 | kW | Motor power (negative = regenerating) | plausible, about 15-30 % below battery power while driving |
-| `motor_rpm` | 0x176 | rpm | Motor shaft speed | plausible |
-| `soc_pct` | 0x55B | % | Battery state of charge as the battery controller reports it (dash % is lower) | matches LBC group 1 within 1 % |
-| `gids` | 0x5BC | gids | Remaining energy in gids (about 77.5 Wh each); some frames carry other data (muxed) | plausible, check against LBC |
+| `climate_kw` | 0x510 | kW | Heater + air con power (high-voltage side) | WRONG SCALE, reads double: the database (0.25 kW per bit of bits 1-6) and the VCM's own 22 11 51 both give half this. The 12 Dec 2026 check compared it with batt_current_a, which is itself 37 % too high. Halve it. Audit 1 Jan 2027 |
+| `motor_kw` | 0x260 | kW | Motor power (negative = regenerating) | a dashboard gauge value, not power: about 1.3 x the real motor power while driving and 3.5 x in regen. Use motor torque (0x180) x rpm. Audit 1 Jan 2027 |
+| `motor_rpm` | 0x176 | rpm | Motor shaft speed (65535 = no value) | confirmed 1 Jan 2027: constant 254.7 rpm per m/s of GPS speed |
+| `soc_pct` | 0x55B | % | Battery state of charge as the battery controller reports it (dash % is lower) | confirmed 1 Jan 2027: same as LBC group 1 to 0.1 % over 542,000 frames (1023 raw = no value) |
+| `gids` | 0x5BC | gids | Remaining energy in gids (nominally 80 Wh each). Only valid when byte 5 bit 4 is 0; when it is 1 the frame carries the full size when new, always 375 here | position confirmed 1 Jan 2027 (equals the gids in 0x5B3); half the samples are the constant 375, so averages are wrong |
 | `lights` | 0x625 | code | Exterior lights: 0x00 off, 0x40 parking, 0x50 dipped, 0x60 full beam | confirmed 13 Dec 2026 (light switch test) |
 | `climate_on` | 0x54B | code | Climate control state (0x08 = off; anything else on) | confirmed 12-13 Dec 2026 |
 
@@ -223,17 +223,17 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 
 | Key | From | Unit | Meaning | Status |
 |---|---|---|---|---|
-| `batt_current_a` | LBC 21 01 | A | Pack current, + = charging, - = taking from the battery | confirmed 12 Dec 2026 (heater test) |
-| `batt_current2_a` | LBC 21 01 | A | Second current reading (reads about 25 % lower; meaning unclear) | unconfirmed |
-| `batt_volts` | LBC 21 01 | V | Pack voltage | confirmed |
+| `batt_current_a` | LBC 21 01 | A | First current value, + = charging, - = taking from the battery. Not true amps: multiply by 0.730, or use batt_current2_a | WRONG SCALE, reads 37 % too high. Disproved 1 Jan 2027: in regen it has the battery receiving 17-23 % more than the motor makes |
+| `batt_current2_a` | LBC 21 01 | A | Pack current, the one to use (+ = charging, - = taking from the battery) | confirmed 1 Jan 2027 against motor torque x speed, in drive and in regen, and against the charge used |
+| `batt_volts` | LBC 21 01 | V | Pack voltage | confirmed: equals the sum of the 96 cells |
 | `batt_hx_pct` | LBC 21 01 | % | Hx (LeafSpy's conductance figure) | LeafSpy layout |
-| `batt_soc_pct` | LBC 21 01 | % | State of charge (battery controller) | LeafSpy layout, plausible |
-| `batt_ah` | LBC 21 01 | Ah | Capacity now (new: 66.2 Ah) | 47.10 Ah on 12 Dec 2026, plausible |
-| `cell_01_v` | LBC 21 02 | V | Cell voltage 1 (keys cell_01_v ... cell_96_v) | LeafSpy layout, values 3.5-3.7 V plausible |
-| `batt_temp1_c` | LBC 21 04 | C | Pack temperature sensor (2010 cars have 3 or 4) 1 | LeafSpy layout, values plausible |
-| `batt_temp2_c` | LBC 21 04 | C | Pack temperature sensor (2010 cars have 3 or 4) 2 | LeafSpy layout, values plausible |
-| `batt_temp3_c` | LBC 21 04 | C | Pack temperature sensor (2010 cars have 3 or 4) 3 | LeafSpy layout, values plausible |
-| `batt_temp4_c` | LBC 21 04 | C | Pack temperature sensor (2010 cars have 3 or 4) 4 | LeafSpy layout, values plausible |
+| `batt_soc_pct` | LBC 21 01 | % | State of charge (battery controller) | confirmed 1 Jan 2027: same as broadcast 0x55B |
+| `batt_ah` | LBC 21 01 | Ah | Capacity now (a new 30 kWh pack is about 80 Ah) | 47.2 Ah on 12 Dec, 46.9 Ah on 31 Dec 2026; agrees with the car's own 59 % health and with the charge counted with batt_current2_a |
+| `cell_01_v` | LBC 21 02 | V | Cell voltage 1 (keys cell_01_v ... cell_96_v) | confirmed 1 Jan 2027: the 96 add up to the pack voltage; highest and lowest match LBC group 3 |
+| `batt_temp1_c` | LBC 21 04 | C | Pack temperature sensor (this pack has 3: sensor 3 is not fitted) 1 | confirmed 1 Jan 2027 against the raw sensor resistance in the same answer |
+| `batt_temp2_c` | LBC 21 04 | C | Pack temperature sensor (this pack has 3: sensor 3 is not fitted) 2 | confirmed 1 Jan 2027 against the raw sensor resistance in the same answer |
+| `batt_temp3_c` | LBC 21 04 | C | Pack temperature sensor (this pack has 3: sensor 3 is not fitted) 3 | confirmed 1 Jan 2027 against the raw sensor resistance in the same answer |
+| `batt_temp4_c` | LBC 21 04 | C | Pack temperature sensor (this pack has 3: sensor 3 is not fitted) 4 | confirmed 1 Jan 2027 against the raw sensor resistance in the same answer |
 
 ### GPS (7)
 
@@ -251,16 +251,16 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 
 | Key | From | Unit | Meaning | Status |
 |---|---|---|---|---|
-| `SteeringAngle` | 0x002 | ddeg | [x002] Steering Angle LSB:MSB Left is negative Degrees = value/10 (3600 = 360.0deg) | from the open database, message seen on this car |
+| `SteeringAngle` | 0x002 | ddeg | [x002] Steering Angle LSB:MSB Left is negative Degrees = value/10 (3600 = 360.0deg) | WRONG AS LISTED: low byte first and signed (byte 1, byte 0) / 10 = degrees; read that way it spans -616..+610 |
 | `SteeringAngleChangeRate` | 0x002 |  | [x002] | from the open database, message seen on this car |
 | `SteeringSensorHearbeat` | 0x002 |  | [x002] Heartbeat or CRC, yet to be confirmed Very active (00-ff) | from the open database, message seen on this car |
 | `BitmaskABS` | 0x130 |  | Bit5 = 1 = Traction control off? | from the open database, not seen on this car |
-| `ShifterPosition` | 0x174 |  | [x174] AA:Park/Neutral BB:Drive 99:Reverse | from the open database, message seen on this car |
+| `ShifterPosition` | 0x174 |  | [x174] AA:Park/Neutral BB:Drive 99:Reverse | confirmed against the VCM gear (22 11 56): AA park/neutral, BB drive, 99 reverse |
 | `AscdSpeedRequest` | 0x176 | kmh | [x176] 00 | from the open database, message seen on this car |
 | `CRC_176` | 0x176 |  | [x176] 00...0F | from the open database, message seen on this car |
-| `TmOutputRevs_abs` | 0x176 | rpm | [x176] | from the open database, message seen on this car |
-| `TmInputRevs_abs` | 0x176 | rpm | [x176] | from the open database, message seen on this car |
-| `MotorAmp` | 0x180 |  | [x180_ECM_TorqueControl_RN1] 2's compliment; Tracks power when multiplied with 176.23 and divided by ~30 or 176.01 divided by ~3.6 | from the open database, message seen on this car |
+| `TmOutputRevs_abs` | 0x176 | rpm | [x176] | confirmed: motor rpm / 8.19 (gear ratio of the 2013+ car); 65535 = no value |
+| `TmInputRevs_abs` | 0x176 | rpm | [x176] | confirmed: motor rpm, constant ratio to GPS speed; 65535 = no value |
+| `MotorAmp` | 0x180 |  | [x180_ECM_TorqueControl_RN1] 2's compliment; Tracks power when multiplied with 176.23 and divided by ~30 or 176.01 divided by ~3.6 | confirmed as motor torque: x 0.305 = Nm (VCM 22 11 28), negative = regen |
 | `MotorAmpAlternative` | 0x180 |  | [x180_ECM_TorqueControl_RN1] Very similar to 180:B2/3 expect is clipped and decays to zero during regen | from the open database, message seen on this car |
 | `ThrottlePosition` | 0x180 | % | [x180_ECM_TorqueControl_RN1] | from the open database, message seen on this car |
 | `BrakePressure1` | 0x1CA |  | [x1CA] | from the open database, not seen on this car |
@@ -270,39 +270,39 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | `RegenBraking` | 0x1CA |  | [x1CA] | from the open database, not seen on this car |
 | `TargetRegenBraking_TorqueRequest` | 0x1CB | Nm | [x1CB] Appears to be target regen before getting qualified by charge level, etc. | from the open database, message seen on this car |
 | `BrakingForce` | 0x1CB | N | [x1CB] | from the open database, message seen on this car |
-| `AppliedRegenBraking_RegenTorque` | 0x1D5 | Nm | x1D5 | from the open database, message seen on this car |
+| `AppliedRegenBraking_RegenTorque` | 0x1D5 | Nm | x1D5 | follows regen torque; the unit is not Nm (about 0.23 Nm per count) |
 | `VDC_TorqueDownRequest_1` | 0x245 | Nm | [x245] | from the open database, message seen on this car |
 | `MotorTorqueRequestAbs` | 0x245 | Nm | [x245] | from the open database, message seen on this car |
 | `TorqueDownRequestType` | 0x245 |  | [x245] | from the open database, message seen on this car |
 | `VDC_TorqueDownRequest_2` | 0x245 | Nm | [x245] | from the open database, message seen on this car |
 | `AvailableMotorPower` | 0x260 | kW | [x260_VCM_HMI_GeneralData4] | from the open database, message seen on this car |
-| `PowerConsumptMotor_m100_div0p05` | 0x260 | kW | [x260_VCM_HMI_GeneralData4] | from the open database, message seen on this car |
+| `PowerConsumptMotor_m100_div0p05` | 0x260 | kW | [x260_VCM_HMI_GeneralData4] | WRONG AS POWER: gauge value, 1.3 x the real motor power in drive, 3.5 x in regen |
 | `MotorRegenerationPowerMax` | 0x260 | kW | [x260_VCM_HMI_GeneralData4] | from the open database, message seen on this car |
-| `VehicleSpeedCluster` | 0x280 | km/h | [x280_CLUSTER_BasicInfo_1] .0062 scalar seems to match mph | from the open database, message seen on this car |
-| `Wheel_Speed_FR` | 0x284 | km/h | [x284] Front right wheel speed | from the open database, message seen on this car |
-| `Wheel_Speed_FL` | 0x284 | km/h | [x284] Front left wheel speed | from the open database, message seen on this car |
-| `VehicleSpeedFromABS` | 0x284 |  | [x284] .0245 | from the open database, message seen on this car |
+| `VehicleSpeedCluster` | 0x280 | km/h | [x280_CLUSTER_BasicInfo_1] .0062 scalar seems to match mph | confirmed: the speed the dash shows, 2.8 % above GPS |
+| `Wheel_Speed_FR` | 0x284 | km/h | [x284] Front right wheel speed | plausible: agrees with the vehicle speed |
+| `Wheel_Speed_FL` | 0x284 | km/h | [x284] Front left wheel speed | plausible: agrees with the vehicle speed |
+| `VehicleSpeedFromABS` | 0x284 |  | [x284] .0245 | confirmed: km/h, 0.7 % below GPS. Best speed signal |
 | `DistanceTraveled1` | 0x284 |  | [x284] | from the open database, message seen on this car |
 | `DistanceTraveled2` | 0x284 |  | [x284] | from the open database, message seen on this car |
-| `Wheel_Speed_RR` | 0x285 | km/h | [x285] | from the open database, message seen on this car |
-| `Wheel_Speed_RL` | 0x285 | km/h | [x285] | from the open database, message seen on this car |
+| `Wheel_Speed_RR` | 0x285 | km/h | [x285] | plausible: agrees with the vehicle speed |
+| `Wheel_Speed_RL` | 0x285 | km/h | [x285] | plausible: agrees with the vehicle speed |
 | `NotUsed_285_4_5` | 0x285 |  | [x285] 284 contains speed, this message left empty | from the open database, message seen on this car |
-| `LeadAcidBatteryVoltage` | 0x292 | dV | [x292] Example, 7F = 12.7V | from the open database, message seen on this car |
+| `LeadAcidBatteryVoltage` | 0x292 | dV | [x292] Example, 7F = 12.7V | WRONG: stays near 12.8 while the 12 V system moves 11.9-14.4 V. Use LBC group 1 bytes 22-23 / 1000 |
 | `FrictionBrakePressure` | 0x292 |  | [x292] Measured to provide the same braking force as 55 regen motor amps (cc180.23) per tick | from the open database, message seen on this car |
 | `SteeringWheelForce` | 0x300 |  | [x300] Steering force applied to wheel | from the open database, message seen on this car |
-| `VehicleSpeedABS` | 0x354 | pulses | [x354_Brake_GeneralData] | from the open database, message seen on this car |
+| `VehicleSpeedABS` | 0x354 | pulses | [x354_Brake_GeneralData] | confirmed: / 100 = km/h, same as 0x284 |
 | `ESP_Disabled` | 0x354 |  | [x354_Brake_GeneralData] True when traction control disabled | from the open database, message seen on this car |
-| `VehicleSpeedToVCM` | 0x355 |  | [x355_CLUSTER_BasicInfo_2] | from the open database, message seen on this car |
+| `VehicleSpeedToVCM` | 0x355 |  | [x355_CLUSTER_BasicInfo_2] | confirmed: the speed the dash shows, 2.8 % above GPS |
 | `VehicleSpeedToVCM2` | 0x355 |  | [x355_CLUSTER_BasicInfo_2] | from the open database, message seen on this car |
 | `ClusterUnitsSelected` | 0x355 |  | [x355_CLUSTER_BasicInfo_2] Selected dash miles/eff units 0x00=km;0x20=mi | from the open database, message seen on this car |
-| `ClusterOdometerUnits` | 0x355 |  | [x355_CLUSTER_BasicInfo_2] Dash odometer units The odometer value on the bus is always in units appropriate for the car's intended market and is unaffected by t | from the open database, message seen on this car |
+| `ClusterOdometerUnits` | 0x355 |  | [x355_CLUSTER_BasicInfo_2] Dash odometer units The odometer value on the bus is always in units appropriate for the car's intended market and is unaffected by t | confirmed: 0x40 = km |
 | `HeadlightStatus` | 0x358 |  | [x358] 1 = ON, changes with manual control or auto | from the open database, message seen on this car |
 | `TurnSignalStatus` | 0x358 |  | [x358] See value table | from the open database, message seen on this car |
 | `TirePressure1` | 0x385 | PSI | [x385] FL? | from the open database, message seen on this car |
 | `TirePressure2` | 0x385 | PSI | [x385] FR? | from the open database, message seen on this car |
 | `TirePressure3` | 0x385 | PSI | [x385] RL? | from the open database, message seen on this car |
 | `TirePressure4` | 0x385 | PSI | [x385] RR? | from the open database, message seen on this car |
-| `DashShifterPosition` | 0x421 |  | [x421_ATCVT_to_MMI_RN1] Controls PRNDE display on dash (investigate B mode?) 0x18 = Neutral 0x08 = Park 0x20 = Drive 0x10 = Reverse 0x38 = ECO | from the open database, message seen on this car |
+| `DashShifterPosition` | 0x421 |  | [x421_ATCVT_to_MMI_RN1] Controls PRNDE display on dash (investigate B mode?) 0x18 = Neutral 0x08 = Park 0x20 = Drive 0x10 = Reverse 0x38 = ECO | confirmed against the VCM gear: 1 P, 2 R, 3 N, 4 D, 7 Eco |
 | `TimeInSeconds` | 0x509 |  | [x509] 0-59 | from the open database, message seen on this car |
 | `AcPowerLimit_x1000_div50` | 0x50A |  | [x50A] | from the open database, message seen on this car |
 | `RefrigerantPressureSnsr_div0p02` | 0x50A |  | [x50A] | from the open database, message seen on this car |
@@ -316,16 +316,16 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | `IntegratedPowerConsumptionMotor` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | from the open database, message seen on this car |
 | `IntegratedPowerConsumptionAux` | 0x510 |  | [x510_VCM_HMI_GeneralData2] Increments roughly every second | from the open database, message seen on this car |
 | `ClimateControlActive` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | from the open database, message seen on this car |
-| `ClimateControlPowerConsumption` | 0x510 | 0.25kW | [x510_VCM_HMI_GeneralData2] 0.25kW per lsb | from the open database, message seen on this car |
+| `ClimateControlPowerConsumption` | 0x510 | 0.25kW | [x510_VCM_HMI_GeneralData2] 0.25kW per lsb | confirmed: x 0.25 = kW, same as VCM 22 11 51. The battery sees about 20 % more |
 | `PowerConsumptionAux` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | from the open database, message seen on this car |
 | `EcoTree` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | from the open database, message seen on this car |
-| `OutsideAmbientTemperature` | 0x510 | degC | [x510_VCM_HMI_GeneralData2] Identical to EV CAN msg 0x54C byte 6 This one has half-degree C resolution and seems to stay within a degree or two of the \"eyebrow | from the open database, message seen on this car |
+| `OutsideAmbientTemperature` | 0x510 | degC | [x510_VCM_HMI_GeneralData2] Identical to EV CAN msg 0x54C byte 6 This one has half-degree C resolution and seems to stay within a degree or two of the \"eyebrow | confirmed: / 2 - 40 = C, same as VCM 22 11 5D |
 | `ChargeMode` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | from the open database, message seen on this car |
 | `IntegratedPowerConsumptionAc` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | from the open database, message seen on this car |
 | `EcoIndicator` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | from the open database, message seen on this car |
 | `CCStatusPlusUnknown` | 0x54A |  | [x54A_Aircon_GeneralStatus1_ITM] 12,3c- CC Off; a0,da- CC On | from the open database, message seen on this car |
 | `ClimateControlTempSetpoint` | 0x54A |  | [x54A_Aircon_GeneralStatus1_ITM] 00,39,52,53,54 (MY2011,2012) | from the open database, message seen on this car |
-| `AmbientTempAC` | 0x54A |  | [x54A_Aircon_GeneralStatus1_ITM] Appears to track ambient (+41) 0x83=90F;0x79=79F (90F & 79F read from dash); also some low reads at poweron 4f,8c-90 | from the open database, message seen on this car |
+| `AmbientTempAC` | 0x54A |  | [x54A_Aircon_GeneralStatus1_ITM] Appears to track ambient (+41) 0x83=90F;0x79=79F (90F & 79F read from dash); also some low reads at poweron 4f,8c-90 | confirmed: raw - 40 = C, within about 1 C of 0x510 |
 | `ClimateControlStatusChange` | 0x54B |  | [x54B_Aircon_GeneralStatus2_ITM] Used to alert A/V unit that CC being toggled on or off by the user so the A/V can display the fan and CC settings on the displa | from the open database, message seen on this car |
 | `ClimateOnOrOffStatus1` | 0x54B |  | [x54B_Aircon_GeneralStatus2_ITM] 08 off, 78 on | from the open database, message seen on this car |
 | `ClimateOnOrOffStatus2` | 0x54B |  | [x54B_Aircon_GeneralStatus2_ITM] 80 off, 88 on | from the open database, message seen on this car |
@@ -340,28 +340,28 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | `IGBTTemperature` | 0x55A | dC*2 | [x55A] | from the open database, not seen on this car |
 | `IGBTDriverBoardTemperature` | 0x55A | dC*2 | [x55A] Temperature only active during drive (IGBT driver board?) | from the open database, not seen on this car |
 | `MotorTemperature` | 0x55A | dC*2 | [x55A] | from the open database, not seen on this car |
-| `LB_SOC` | 0x55B | %+1 | [x55B] State of charge. LB_SOC is a 0.1% resolution SOC that is used on startup by Leaf Spy Pro and then ignored in favor of 0x7BB groups, and seemingly used no | from the open database, message seen on this car |
+| `LB_SOC` | 0x55B | %+1 | [x55B] State of charge. LB_SOC is a 0.1% resolution SOC that is used on startup by Leaf Spy Pro and then ignored in favor of 0x7BB groups, and seemingly used no | confirmed: / 10 = %, same as LBC group 1; 1023 = no value |
 | `LB_ALU_ANSWER` | 0x55B |  | [x55B] Question:B2h Answer(LBC):AAh Question:5Dh Answer(LBC):55h This message is repeated 5x, to offer backwardscompability to 2011/2013 models. The message on  | from the open database, message seen on this car |
-| `LB_IR_Sensor_Wave_Voltage` | 0x55B | mV 5000/1024 | [x55B] LB_IRSEN_VOL | from the open database, message seen on this car |
+| `LB_IR_Sensor_Wave_Voltage` | 0x55B | mV 5000/1024 | [x55B] LB_IRSEN_VOL | confirmed: insulation sensor, same as LBC group 1 bytes 24-25 |
 | `LB_PRUN_55B` | 0x55B |  | [x55B] LB_PRUN_55B 00,01,02,03 Detection of frozen data. Message-PRUN-Diag. The transmitting node adds a message counter of 2bits or more to the end of the last | from the open database, message seen on this car |
 | `CRC_55B` | 0x55B |  | [x55B] | from the open database, message seen on this car |
 | `LB_IR_Sensor_Malfunction` | 0x55B | MODEMASK | [x55B] Note! LB_IRSEN is the IR sensor fault flag - This flag can be set in salvage packs because the car itself has had an isolation fault, due to impact damag | from the open database, message seen on this car |
 | `LB_Capacity_Empty` | 0x55B | MODEMASK | [x55B] | from the open database, message seen on this car |
 | `LB_RefusetoSleep` | 0x55B | MODEMASK | [x55B] 00 = reserved 01 = RefuseToSleep 10 = ReadyToSleep 11 = reserved | from the open database, message seen on this car |
-| `RangeInstrument` | 0x5A9 |  | [x5A9] OVMS sets nl_range from this with the following formula nl_range = d[1] << 4 / d[2] >> 4; m_range_instrument->SetValue(nl_range / 5, Kilometers); TODO, s | from the open database, message seen on this car |
+| `RangeInstrument` | 0x5A9 |  | [x5A9] OVMS sets nl_range from this with the following formula nl_range = d[1] << 4 / d[2] >> 4; m_range_instrument->SetValue(nl_range / 5, Kilometers); TODO, s | plausible: / 10 = km on the dash (OVMS formula), follows the dash %; 8191 = no value |
 | `BatteryLevelLessThan2kw_related` | 0x5A9 |  | [x5A9] | from the open database, message seen on this car |
-| `BatteryPackTemperature` | 0x5B3 | 0.25C/bit | [x5B3_VCM_HMI_GeneralData3] Probably used to drive temp bars on cluster | from the open database, message seen on this car |
-| `BatteryStateOfHealth` | 0x5B3 | % | [x5B3_VCM_HMI_GeneralData3] Confirmed to contain State-Of-Health (SOH) | from the open database, message seen on this car |
-| `BatteryGIDS` | 0x5B3 | GIDs | [x5B3_VCM_HMI_GeneralData3] A GID is a measure used by the LEAF internally, and seems to be roughly equivalent to about 80 watt-hours. A new 24kWh LEAF will cha | from the open database, message seen on this car |
+| `BatteryPackTemperature` | 0x5B3 | 0.25C/bit | [x5B3_VCM_HMI_GeneralData3] Probably used to drive temp bars on cluster | NOT A TEMPERATURE: only the steps 80, 100 and 120 (pack at 6-14, 13-23 and 24 C), a gauge level |
+| `BatteryStateOfHealth` | 0x5B3 | % | [x5B3_VCM_HMI_GeneralData3] Confirmed to contain State-Of-Health (SOH) | confirmed: 59 %, same as 0x5BC and as 46.9 Ah of a new 30 kWh pack |
+| `BatteryGIDS` | 0x5B3 | GIDs | [x5B3_VCM_HMI_GeneralData3] A GID is a measure used by the LEAF internally, and seems to be roughly equivalent to about 80 watt-hours. A new 24kWh LEAF will cha | confirmed: same as the current gids in 0x5BC, without the 375 mix-up; 1023 = no value. Use this one |
 | `BatteryAvailableChargeBars` | 0x5B3 | - | [x5B3_VCM_HMI_GeneralData3] 0-240 | from the open database, message seen on this car |
 | `MuxedCapacityAndSOH` | 0x5B3 |  | [x5B3_VCM_HMI_GeneralData3] Possibly capacity bargraph when D0=FE; SOH otherwise. TODO: Add mux to this message after testing | from the open database, message seen on this car |
 | `FullChargeTime` | 0x5B3 |  | [x5B3_VCM_HMI_GeneralData3] | from the open database, message seen on this car |
 | `FullChargeTimeMux` | 0x5B3 |  | [x5B3_VCM_HMI_GeneralData3] | from the open database, message seen on this car |
-| `LB_Remain_Capacity` | 0x5BC | gids | [x5BC] LB_CAPR : Actual Engineering units for this value is 80Wh, ranging from 0->24000Wh More commonly reffered to as GIDS: 0-281 for 24kWh, 0-363 for 30kWh, 0 | from the open database, message seen on this car |
-| `LB_New_Full_Capacity` | 0x5BC | wh | [x5BC] LB_FULLCAP (Ranges from 20-24kWh) | from the open database, message seen on this car |
+| `LB_Remain_Capacity` | 0x5BC | gids | [x5BC] LB_CAPR : Actual Engineering units for this value is 80Wh, ranging from 0->24000Wh More commonly reffered to as GIDS: 0-281 for 24kWh, 0-363 for 30kWh, 0 | confirmed only when byte 5 bit 4 is 0; otherwise it is the size when new (375 = 30 kWh) |
+| `LB_New_Full_Capacity` | 0x5BC | wh | [x5BC] LB_FULLCAP (Ranges from 20-24kWh) | WRONG on this car: gives 330-1450 Wh (24 kWh layout) |
 | `LB_Remaining_Capacity_Segment` | 0x5BC | dash bars | [x5BC] Capacity bars | from the open database, message seen on this car |
-| `LB_Average_Battery_Temperature` | 0x5BC | degC | [x5BC] LB_AVET Average of all temp measurements When battery temperature (LB_AVET) exceeds 55degC: Stop INV, Indicate error message | from the open database, message seen on this car |
-| `LB_Capacity_Deterioration_Rate` | 0x5BC | % | [x5BC] LB_SOH State of Health | from the open database, message seen on this car |
+| `LB_Average_Battery_Temperature` | 0x5BC | degC | [x5BC] LB_AVET Average of all temp measurements When battery temperature (LB_AVET) exceeds 55degC: Stop INV, Indicate error message | WRONG on this car: gives 40-80 C with the pack at 6-24 C; a gauge level, see 0x5B3 |
+| `LB_Capacity_Deterioration_Rate` | 0x5BC | % | [x5BC] LB_SOH State of Health | confirmed: state of health, 59 % |
 | `LB_Output_Power_Limit_Reason` | 0x5BC | Modemask | [x5BC] 000 = Normal 001 = Capacity Drop 010 = LBC Malfunction 011 = High Temperature 100 = Low Temperature 101 = reserved 110 = reserved 111 = reserved | from the open database, message seen on this car |
 | `LB_Capacity_Bal_Complete_Flag` | 0x5BC | Modemask | [x5BC] | from the open database, message seen on this car |
 | `LB_Remain_charge_time_condition` | 0x5BC | Modemask | [x5BC] Mux for LB_Remain_charge_time 00000b = Quick charge 01001b = Normal Charge 200V SOC100% 01010b = Normal Charge 200V SOC80% 10001b = Normal Charge 100V SO | from the open database, message seen on this car |
@@ -392,9 +392,9 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | `LB_HistData_Cell_Voltage_MAX` | 0x5C0 | mV | [x5C0_LBCMSG5] | from the open database, message seen on this car |
 | `LB_HistData_Cell_Voltage_AVG` | 0x5C0 | mV | [x5C0_LBCMSG5] | from the open database, message seen on this car |
 | `ParkingBrakeStatus` | 0x5C5 |  | [x5C5_CLUSTER_GeneralStatus] This is the parking brake (which is foot-operated on AZE0) | from the open database, message seen on this car |
-| `Odometer` | 0x5C5 | km / m | [x5C5_CLUSTER_GeneralStatus] Odo is handled by the cluster display and is transmitted to body control module, AV, and VCM | from the open database, message seen on this car |
-| `SystemTimeMinutes` | 0x5F9 |  | [x5F9_EV_Timer_Module] Time:minute (0-59) | from the open database, message seen on this car |
-| `SystemTimeHours` | 0x5F9 |  | [x5F9_EV_Timer_Module] Time:hour (0-23) | from the open database, message seen on this car |
+| `Odometer` | 0x5C5 | km / m | [x5C5_CLUSTER_GeneralStatus] Odo is handled by the cluster display and is transmitted to body control module, AV, and VCM | confirmed: km (0.967 km of wheel speed per step) |
+| `SystemTimeMinutes` | 0x5F9 |  | [x5F9_EV_Timer_Module] Time:minute (0-59) | NOT USABLE: differs from UTC by another amount on other days |
+| `SystemTimeHours` | 0x5F9 |  | [x5F9_EV_Timer_Module] Time:hour (0-23) | NOT USABLE: differs from UTC by another amount on other days |
 | `charge_mode_0OFF_1QC_2NCHG` | 0x5F9 |  | [x5F9_EV_Timer_Module] | from the open database, message seen on this car |
 | `Wakeup` | 0x606 |  | [x606] | from the open database, not seen on this car |
 | `BCM_ParkingLights` | 0x60D |  | [x60D_BCM_GeneralStatus7] 3 - dim lights 2 - parking lights (first mode on the control) | from the open database, message seen on this car |

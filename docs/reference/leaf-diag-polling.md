@@ -64,6 +64,6 @@ Nothing below is a problem on the free Cloudflare plan. These are the options to
 | Battery group 1 every 0.5 s | Half of all requests; ~200 B/s more on the SD card and in uploads | 1–2 s (loses fast current/voltage detail) |
 | The one-off scan (~5,000 requests per unit that answers) | Only while standing still; can take several stops; once per logger | Skip the UDS range for KWP-only units |
 | 96 cell voltages per minute in the database | About half of each `minutes` row (~15 KB/min in total, ~1 MB per hour of driving; D1 free = 5 GB) | Store cells every 10 min |
-| Broadcast signals from the open database (~180 keys) | Values from the AZE0 database; some don't decode on a 2010 car | Keep only the `this_car` keys |
+| Broadcast signals from the open database (~180 keys) | Values from the AZE0 database; which ones are right: address-audit.md | Keep only the `this_car` keys |
 | Raw files in R2 (~7 MB per hour of driving, 10 GB free) | Needed to re-decode later | Delete files older than a year |
 | Decoder job (GitHub Actions every 30 min) | Free for a public repo, ~1 min per run | — |

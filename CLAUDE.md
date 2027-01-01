@@ -1,6 +1,7 @@
 # Notes for Claude
 
-- Project: Nissan Leaf (2010) data logger. Controller: M5Stack CoreS3 SE (ESP32-S3, 16 MB flash, quad PSRAM).
+- Project: Nissan Leaf data logger. The car was given as a 2010, but its control units report a UK-built AZE0 with a
+  30 kWh battery (`docs/reference/address-audit.md`), so use AZE0 / 30 kWh sources. Controller: M5Stack CoreS3 SE (ESP32-S3, 16 MB flash, quad PSRAM).
   Plan from the earlier research (route A): CoreS3 logs EV-CAN (OBD pins 12/13) + GPS + microSD and uploads over
   Wi-Fi; an AtomS3 + Unit Mini CAN listens to Car-CAN (OBD pins 6/14) and relays over ESP-NOW.
 - Firmware is ESPHome (`firmware/leaf-logger.yaml`). It cannot be compiled from the Claude Code cloud sandbox
@@ -16,4 +17,6 @@
 - Same pattern as the biltong box (repo `Guillaumeds/AtomS3_BiltongBox`) and the oil monitor.
 - Setup and first install: `docs/SETUP.md`. Parts, ports, Grove power: `docs/hardware.md`.
 - Troubleshooting the car or the logger: start at `docs/reference/README.md` (warning lights, CAN signals confirmed on this car, hardware, manual links; `tools/fetch_manuals.sh` downloads the PDFs locally).
+- Known wrong scales still in the logger and database: battery current (x 0.730, or LBC group 1 bytes 8-11), climate
+  power (halve it), gids, 0x260 motor power. See `docs/reference/address-audit.md` before using any energy figure.
 - What's wrong where: `data/leaf/` (control units + CAN IDs, broadcast frames, fault codes) and `python3 tools/leafdiag.py LOG.BIN`; open-source Leaf code in `third_party/`; `tools/fetch_leaf_sources.sh` adds ~660 local-only fault titles.
