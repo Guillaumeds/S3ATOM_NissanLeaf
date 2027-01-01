@@ -217,7 +217,7 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | `motor_rpm` | 0x176 | rpm | Motor shaft speed | confirmed 1 Jan 2027: constant 254.7 rpm per m/s of GPS speed |
 | `soc_pct` | 0x55B | % | Battery state of charge as the battery controller reports it (dash % is lower) | confirmed 1 Jan 2027: same as LBC group 1 to 0.1 % over 542,000 frames |
 | `gids` | 0x5BC | gids | Remaining energy in gids (nominally 80 Wh each) | confirmed 1 Jan 2027: same as 0x5B3 (until then half the samples were gids_when_new) |
-| `gids_when_new` | 0x5BC | gids | Battery size when new in gids, as the battery controller reports it (375 would be a 30 kWh pack) | always 375 on this car |
+| `gids_when_new` | 0x5BC | gids | Battery size when new in gids: 375 = 30 kWh | always 375 on this car |
 | `steering_deg` | 0x002 | deg | Steering wheel angle, positive = right | confirmed 1 Jan 2027 against the turn rate from GPS (correlation 0.93) |
 | `lights` | 0x625 | code | Exterior lights: 0x00 off, 0x40 parking, 0x50 dipped, 0x60 full beam | confirmed 13 Dec 2026 (light switch test) |
 | `climate_on` | 0x54B | code | Climate control state (0x08 = off; anything else on) | confirmed 12-13 Dec 2026 |
@@ -231,7 +231,7 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | `batt_volts` | LBC 21 01 | V | Pack voltage | confirmed: equals the sum of the 96 cells |
 | `batt_hx_pct` | LBC 21 01 | % | Hx (LeafSpy's conductance figure) | LeafSpy layout |
 | `batt_soc_pct` | LBC 21 01 | % | State of charge (battery controller) | confirmed 1 Jan 2027: same as broadcast 0x55B |
-| `batt_ah` | LBC 21 01 | Ah | Capacity now (new: 66.2 Ah for a 24 kWh pack, about 80 Ah for 30 kWh) | 47.2 Ah on 12 Dec, 46.9 Ah on 31 Dec 2026; agrees with the car's own 59 % health and with the charge counted with batt_current_a |
+| `batt_ah` | LBC 21 01 | Ah | Capacity now (a new 30 kWh pack is about 80 Ah) | 47.2 Ah on 12 Dec, 46.9 Ah on 31 Dec 2026; agrees with the car's own 59 % health and with the charge counted with batt_current_a |
 | `cell_01_v` | LBC 21 02 | V | Cell voltage 1 (keys cell_01_v ... cell_96_v) | confirmed 1 Jan 2027: the 96 add up to the pack voltage; highest and lowest match LBC group 3 |
 | `batt_temp1_c` | LBC 21 04 | C | Pack temperature sensor (this pack has 3: sensor 3 is not fitted) 1 | confirmed 1 Jan 2027 against the raw sensor resistance in the same answer |
 | `batt_temp2_c` | LBC 21 04 | C | Pack temperature sensor (this pack has 3: sensor 3 is not fitted) 2 | confirmed 1 Jan 2027 against the raw sensor resistance in the same answer |
@@ -351,7 +351,7 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | `LB_RefusetoSleep` | 0x55B | MODEMASK | [x55B] 00 = reserved 01 = RefuseToSleep 10 = ReadyToSleep 11 = reserved | documented in the open AZE0 database, not yet confirmed on this car, message seen |
 | `RangeInstrument` | 0x5A9 |  | [x5A9] OVMS sets nl_range from this with the following formula nl_range = d[1] << 4 / d[2] >> 4; m_range_instrument->SetValue(nl_range / 5, Kilometers); TODO, s | plausible: / 10 = km on the dash (OVMS formula), follows the dash %; 8191 = no value |
 | `BatteryLevelLessThan2kw_related` | 0x5A9 |  | [x5A9] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `BatteryStateOfHealth` | 0x5B3 | % | [x5B3_VCM_HMI_GeneralData3] Confirmed to contain State-Of-Health (SOH) | confirmed: 59 %, same as 0x5BC and as 46.9 Ah against a new 30 kWh pack (71 % against 24 kWh); model not settled |
+| `BatteryStateOfHealth` | 0x5B3 | % | [x5B3_VCM_HMI_GeneralData3] Confirmed to contain State-Of-Health (SOH) | confirmed: 59 %, same as 0x5BC and as 46.9 Ah of a new 30 kWh pack |
 | `BatteryGIDS` | 0x5B3 | GIDs | [x5B3_VCM_HMI_GeneralData3] A GID is a measure used by the LEAF internally, and seems to be roughly equivalent to about 80 watt-hours. A new 24kWh LEAF will cha | confirmed: same as the current gids in 0x5BC, without the 375 mix-up; 1023 = no value. Use this one |
 | `BatteryAvailableChargeBars` | 0x5B3 | - | [x5B3_VCM_HMI_GeneralData3] 0-240 | documented in the open AZE0 database, not yet confirmed on this car, message seen |
 | `MuxedCapacityAndSOH` | 0x5B3 |  | [x5B3_VCM_HMI_GeneralData3] Possibly capacity bargraph when D0=FE; SOH otherwise. TODO: Add mux to this message after testing | documented in the open AZE0 database, not yet confirmed on this car, message seen |

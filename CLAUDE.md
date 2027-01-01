@@ -1,7 +1,7 @@
 # Notes for Claude
 
-- Project: Nissan Leaf data logger. The owner says 2010, its control units report a UK-built AZE0 with a 30 kWh
-  battery: not settled (`docs/reference/address-audit.md`). Trust decodes checked on this car's recordings, not the year. Controller: M5Stack CoreS3 SE (ESP32-S3, 16 MB flash, quad PSRAM).
+- Project: Nissan Leaf data logger. 2016, UK-built AZE0, 30 kWh battery (read from the car's plate 1 Jan 2027; earlier
+  notes said 2010). Use AZE0 / 30 kWh sources, and trust decodes checked on this car (`docs/reference/address-audit.md`). Controller: M5Stack CoreS3 SE (ESP32-S3, 16 MB flash, quad PSRAM).
   Plan from the earlier research (route A): CoreS3 logs EV-CAN (OBD pins 12/13) + GPS + microSD and uploads over
   Wi-Fi; an AtomS3 + Unit Mini CAN listens to Car-CAN (OBD pins 6/14) and relays over ESP-NOW.
 - Firmware is ESPHome (`firmware/leaf-logger.yaml`). It cannot be compiled from the Claude Code cloud sandbox

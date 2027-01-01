@@ -3526,7 +3526,7 @@
      "offset": 0.0,
      "unit": "%",
      "comment": "Confirmed to contain State-Of-Health (SOH)",
-     "check": "confirmed: 59 %, same as 0x5BC and as 46.9 Ah against a new 30 kWh pack (71 % against 24 kWh); model not settled"
+     "check": "confirmed: 59 %, same as 0x5BC and as 46.9 Ah of a new 30 kWh pack"
     },
     {
      "name": "Unknown_5B3_4",

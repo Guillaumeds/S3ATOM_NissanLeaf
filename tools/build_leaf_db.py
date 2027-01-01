@@ -84,7 +84,7 @@ SIGNAL_CHECKS = {
     (0x55B, 'LB_IR_Sensor_Wave_Voltage'): 'confirmed: insulation sensor, same as LBC group 1 bytes 24-25',
     (0x5A9, 'RangeInstrument'): 'plausible: / 10 = km on the dash (OVMS formula), follows the dash %; 8191 = no value',
     (0x5B3, 'BatteryPackTemperature'): 'NOT A TEMPERATURE: only the steps 80, 100 and 120 (pack at 6-14, 13-23 and 24 C), a gauge level',
-    (0x5B3, 'BatteryStateOfHealth'): 'confirmed: 59 %, same as 0x5BC and as 46.9 Ah against a new 30 kWh pack (71 % against 24 kWh); model not settled',
+    (0x5B3, 'BatteryStateOfHealth'): 'confirmed: 59 %, same as 0x5BC and as 46.9 Ah of a new 30 kWh pack',
     (0x5B3, 'BatteryGIDS'): 'confirmed: same as the current gids in 0x5BC, without the 375 mix-up; 1023 = no value. Use this one',
     (0x5BC, 'LB_Remain_Capacity'): 'confirmed only when byte 5 bit 4 is 0; otherwise it is the size when new (375)',
     (0x5BC, 'LB_New_Full_Capacity'): 'WRONG on this car: gives 330-1450 Wh (24 kWh layout)',

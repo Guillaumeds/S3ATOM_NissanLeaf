@@ -1,5 +1,5 @@
 {
-  "_about": "Decodes checked on this car's own recordings (see docs/reference/address-audit.md; the model year is not settled), used ahead of the open database's guesses (broadcast.json) by tools/leafdb.py. 'signals': broadcast frames, bytes are 0-based, 'be' = big-endian. 'diag': answers to the logger's diagnostic requests, offsets count from the first byte of the answer (the positive response code, e.g. 61 for service 21). Every entry says how sure it is.",
+  "_about": "Decodes checked on this car's own recordings (see docs/reference/address-audit.md) of a 2016 AZE0 with a 30 kWh battery, used ahead of the open database's guesses (broadcast.json) by tools/leafdb.py. 'signals': broadcast frames, bytes are 0-based, 'be' = big-endian. 'diag': answers to the logger's diagnostic requests, offsets count from the first byte of the answer (the positive response code, e.g. 61 for service 21). Every entry says how sure it is.",
   "signals": [
     {"key": "tyre_fl_psi", "id": "0x385", "byte": 3, "len": 1, "scale": 0.25, "unit": "psi", "zero_is_none": true,
      "desc": "Tyre pressure front left", "status": "confirmed 18 Dec 2026: the car's warning screen showed front left while this byte read low"},
@@ -24,7 +24,7 @@
     {"key": "gids", "id": "0x5BC", "bits": [7, 10], "none_if": 1023, "when": {"byte": 5, "mask": 16, "value": 0}, "unit": "gids",
      "desc": "Remaining energy in gids (nominally 80 Wh each)", "status": "confirmed 1 Jan 2027: same as 0x5B3 (until then half the samples were gids_when_new)"},
     {"key": "gids_when_new", "id": "0x5BC", "bits": [7, 10], "none_if": 1023, "when": {"byte": 5, "mask": 16, "value": 16}, "unit": "gids",
-     "desc": "Battery size when new in gids, as the battery controller reports it (375 would be a 30 kWh pack)", "status": "always 375 on this car"},
+     "desc": "Battery size when new in gids: 375 = 30 kWh", "status": "always 375 on this car"},
     {"key": "steering_deg", "id": "0x002", "byte": 0, "len": 2, "le": true, "signed": true, "scale": 0.1, "unit": "deg",
      "desc": "Steering wheel angle, positive = right", "status": "confirmed 1 Jan 2027 against the turn rate from GPS (correlation 0.93)"},
     {"key": "lights", "id": "0x625", "byte": 1, "len": 1, "unit": "code",
@@ -41,7 +41,7 @@
       {"key": "batt_volts", "at": 20, "len": 2, "scale": 0.01, "unit": "V", "desc": "Pack voltage", "status": "confirmed: equals the sum of the 96 cells"},
       {"key": "batt_hx_pct", "at": 28, "len": 2, "scale": 0.01, "unit": "%", "desc": "Hx (LeafSpy's conductance figure)", "status": "LeafSpy layout"},
       {"key": "batt_soc_pct", "at": 31, "len": 3, "scale": 0.0001, "unit": "%", "desc": "State of charge (battery controller)", "status": "confirmed 1 Jan 2027: same as broadcast 0x55B"},
-      {"key": "batt_ah", "at": 35, "len": 3, "scale": 0.0001, "unit": "Ah", "desc": "Capacity now (new: 66.2 Ah for a 24 kWh pack, about 80 Ah for 30 kWh)", "status": "47.2 Ah on 12 Dec, 46.9 Ah on 31 Dec 2026; agrees with the car's own 59 % health and with the charge counted with batt_current_a"}
+      {"key": "batt_ah", "at": 35, "len": 3, "scale": 0.0001, "unit": "Ah", "desc": "Capacity now (a new 30 kWh pack is about 80 Ah)", "status": "47.2 Ah on 12 Dec, 46.9 Ah on 31 Dec 2026; agrees with the car's own 59 % health and with the charge counted with batt_current_a"}
     ]},
     {"unit": "LBC", "service": "0x21", "ident": "0x02", "desc": "Battery: the 96 cell voltages", "fields": [
       {"key": "cell_{i}_v", "at": 2, "len": 2, "count": 96, "scale": 0.001, "unit": "V", "desc": "Cell voltage", "status": "confirmed 1 Jan 2027: the 96 add up to the pack voltage; highest and lowest match LBC group 3"}

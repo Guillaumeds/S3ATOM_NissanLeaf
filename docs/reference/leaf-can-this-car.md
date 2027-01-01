@@ -1,7 +1,7 @@
 # CAN signals on this car (Car-CAN via OBD pins 6/14)
 
-**Checked again on 1 January 2027: [address-audit.md](address-audit.md) has the evidence.** The owner says the
-car is a 2010; its control units report a later one with a 30 kWh battery. That is not settled. The logger and the database use the
+**Checked again on 1 January 2027: [address-audit.md](address-audit.md) has the evidence.** The car
+is a 2016 AZE0 with a 30 kWh battery, not a 2010 as first noted. The logger and the database use the
 formulas below since that day; before it, battery current and climate power were wrong.
 
 What the logger can read through the CAB-10087 cable, and what we **checked on this car**. "Confirmed" means
@@ -55,7 +55,7 @@ Group 1 answer, byte numbering **including** the `61 01` at the start:
 | 24–25 | Insulation sensor | raw | Same as 0x55B |
 | 28–29 | "Hx" (LeafSpy) | / 100 | 27.64 |
 | 31–33 | LBC SOC | / 10000 = % | 24.6 % on 12 Dec |
-| 35–37 | **Capacity** | / 10000 = Ah | **47.10 Ah** (~17 kWh when full). Health: the car reports 59 % (against about 80 Ah); it would be 71 % of a 24 kWh pack's 66.2 Ah |
+| 35–37 | **Capacity** | / 10000 = Ah | **47.10 Ah** (~17 kWh when full). New 30 kWh pack: about 80 Ah, so 59 % health, as the car itself reports |
 
 Group 2 = 96 cell voltages (2 bytes each, mV). Group 4 = pack temperatures. Groups 3, 5, 6: other battery data.
 

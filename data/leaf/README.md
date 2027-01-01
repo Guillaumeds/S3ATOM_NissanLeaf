@@ -1,7 +1,7 @@
 # Leaf diagnostic database
 
 Machine-readable, so the logger firmware and `tools/leafdiag.py` can say what is wrong where. Every entry has a
-`source`; "confirmed" means checked on **this** car (model year not settled, see the audit; logger on OBD pins 6/14).
+`source`; "confirmed" means checked on **this** car (2016 AZE0, 30 kWh; logger on OBD pins 6/14).
 
 | File | What | Counts (18 Dec 2026) |
 |---|---|---|

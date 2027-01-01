@@ -59,7 +59,7 @@ without saying which one is right (OVMS uses neither). A clamp meter on the batt
 
 ## Each fix stands without knowing the model year
 
-The owner says the car is a 2010; its control units say otherwise (next section). None of the fixes uses the year,
+None of the fixes uses the year,
 the battery size or the chassis number. This is what each one rests on, all from this car's own recordings:
 
 | Fix | Evidence |
@@ -71,11 +71,10 @@ the battery size or the chassis number. This is what each one rests on, all from
 | 12 V | The battery controller and the VCM measure the same voltage |
 | Steering angle | Follows the turn rate from GPS over 24,623 seconds of driving: correlation 0.93, against 0.00 for the old decoding. Positive = right. The scale gives a steering ratio of about 17:1, normal for a car |
 
-## Open: which model the car is
+## The car is a 2016 AZE0 with a 30 kWh battery
 
-**Not settled.** The owner says 2010. The control units and the foot-operated parking brake point to a later, UK-built car with a 30 kWh battery
-(sold in Europe from 2016). A replaced battery or control unit would also explain some of this, so the chassis
-number on the car or its papers decides it.
+Settled on 1 January 2027: the owner read 2016 on the car's plate. The project was first told 2010, but the control
+units had already answered like a later, UK-built car (30 kWh was sold in Europe from 2016).
 
 | Evidence | 2010-2012 | What this car's units report |
 |---|---|---|
@@ -87,14 +86,15 @@ number on the car or its papers decides it.
 | Gids when new (`0x5BC`) | no such frame on 24 kWh packs | **375** x 80 Wh = 30 kWh |
 | Parking brake (owner, 1 Jan 2027) | electric switch | **by foot** |
 
-What depends on it:
+What follows:
 
-- **Battery health in %.** Capacity is 46.9 Ah and energy when full about 17 kWh, whatever the model. The battery
-  controller reports 59 % health, which means it compares with about 80 Ah (a new 30 kWh pack). Against a new 24 kWh
-  pack (66.2 Ah) the same 46.9 Ah would be 71 %. Use Ah and kWh, not the percentage.
-- Which manual fits, and whether Nissan's campaign for 30 kWh battery controllers that under-report capacity
-  (PC630, NTB18-039, North America) could matter. Here the capacity figure agrees with the charge counted over the
-  drives, and cell 18 really does sag, so software alone does not explain the range.
+- **Battery health is 59 %, not 71 %.** Capacity is 46.9 Ah against about 80 Ah for a new 30 kWh pack (OVMS figure),
+  which is also what the battery controller reports. The 71 % came from a 24 kWh pack's 66.2 Ah. Energy when full is
+  about 17 kWh either way.
+- Use the 2016 owner's manual and AZE0 / 30 kWh sources.
+- Nissan's campaign for 30 kWh battery controllers that under-report capacity (PC630, bulletin NTB18-039, 2016-17
+  cars, North America) could matter; whether this car needs or already has it is unknown. Here the capacity figure agrees with the charge
+  counted over the drives, and cell 18 really does sag, so software alone does not explain the range.
 
 The open `AZE0` database is used because its layouts match this car's frames in the tests above, not because of the year.
 
