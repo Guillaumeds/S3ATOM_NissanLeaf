@@ -36,6 +36,13 @@ d.frame(T + 3, 0x176, bytes([0, 0, 0x0B, 0xB8, 0, 0, 0]))      # 3000 rpm
 d.frame(T + 3, 0x180, bytes([0, 0, 0xF9, 0xC0, 0, 0, 0, 0]))   # -100 counts = -30.5 Nm
 d.frame(T + 3, 0x176, bytes([0xFF] * 4 + [0, 0, 0]))           # no value
 d.frame(T + 3, 0x002, bytes([0x9C, 0xFF, 0, 7, 0]))
+# a fault-code list still arriving when the next question goes out: not a group 1 answer
+dtc = bytes.fromhex('5902') + bytes(range(1, 61))
+d.frame(T + 2.6, 0x79B, bytes([0x03, 0x19, 0x02, 0xFF, 0, 0, 0, 0]))
+d.frame(T + 2.6, 0x7BB, bytes([0x10, len(dtc)]) + dtc[:6])
+d.frame(T + 2.6, 0x79B, bytes([0x02, 0x21, 0x01, 0, 0, 0, 0, 0]))
+for n in range(6, len(dtc), 7):
+    d.frame(T + 2.6, 0x7BB, bytes([0x20 | (((n - 6) // 7 + 1) & 15)]) + dtc[n:n + 7])
 # a refused request
 d.frame(T + 3, 0x797, bytes([0x03, 0x22, 0x12, 0x03, 0, 0, 0, 0]))
 d.frame(T + 3, 0x79A, bytes([0x03, 0x7F, 0x22, 0x31, 0, 0, 0, 0]))
@@ -47,7 +54,7 @@ assert rd['tyre_warning'][3] == 1
 assert rd['batt_temp1_c'][3] == 11 and rd['batt_temp2_c'][3] == 11, rd
 assert 'batt_temp3_c' not in rd  # FF = no sensor
 assert abs(rd['batt_current_a'][3] - -1665 / 1024) < 1e-4, rd['batt_current_a']
-assert rd['aux_12v_v'][3] == 13.004 and abs(rd['batt_volts'][3] - 358.39) < 1e-6, rd['batt_volts']
+assert rd['batt_current_a'][4] == rd['aux_12v_v'][4] == 1 and rd['aux_12v_v'][3] == 13.004 and abs(rd['batt_volts'][3] - 358.39) < 1e-6, rd['batt_volts']
 assert rd['climate_kw'][3] == 3.0, rd['climate_kw']
 assert rd['gids'][1:] == [87, 87, 87, 1] and rd['gids_when_new'][3] == 375, rd['gids']
 assert rd['motor_kw'][4] == 1 and abs(rd['motor_kw'][3] - -9.5819) < 1e-3, rd['motor_kw']
@@ -77,7 +84,7 @@ assert db.execute("SELECT COUNT(*) FROM meta_columns WHERE table_name = 'minutes
 db.execute("UPDATE minutes SET readings = json_patch(readings, '{\"batt_current2_a\":[1,1,1,1,1]}')")
 db.executescript('\n'.join(leafdb.redo_sql()))
 left = {k for k, in db.execute('SELECT key FROM readings')}
-assert not left & set(leafdb.STALE_KEYS) and 'tyre_fl_psi' in left and 'batt_volts' in left
+assert not left & set(leafdb.STALE_KEYS) and 'tyre_fl_psi' in left and 'batt_volts' not in left
 db.executescript(sql)
 assert db.execute("SELECT last FROM readings WHERE key = 'climate_kw'").fetchone() == (3.0,)
 # every key in a reading is explained in ref_keys

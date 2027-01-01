@@ -55,7 +55,8 @@ figure reads double, so it pointed to the higher current.
 
 What is still open: with the second value the battery supplies about 20 % more than the heater figure says. The
 heater figure is the car's own estimate in 0.25 kW steps. Other open-source projects decode both current values
-without saying which one is right (OVMS uses neither). A clamp meter on the battery cable would be direct proof.
+without saying which one is right (OVMS uses neither). One does: LeafDash, tested on a 2017 30 kWh car, found the
+first value 1.36 x the second and uses the second ([community-addresses.md](community-addresses.md)). A clamp meter on the battery cable would be direct proof.
 
 ## Each fix stands without knowing the model year
 
@@ -103,6 +104,7 @@ The open `AZE0` database is used because its layouts match this car's frames in 
 | Source | Signals |
 |---|---|
 | LBC `21 01` | voltage 20-21 (equals the cells added up), 12 V supply 22-23, insulation 24-25, SOC 31-33 (equals `0x55B`), capacity 35-37 |
+| Meter `743` `21 01` | bytes 9-11: odometer in km (108 of 108 answers equal `0x5C5`) |
 | LBC `21 02` | 96 cells; also pack voltage in bytes 194-195. Bytes 196-197 (bus voltage) plausible |
 | LBC `21 03` | highest cell 12-13, lowest cell 14-15, mV. Bytes 4-5: raw current sensor count |
 | LBC `21 04` | temperatures in bytes 4, 7, 13; sensor 3 (byte 10) not fitted |
@@ -121,7 +123,7 @@ The open `AZE0` database is used because its layouts match this car's frames in 
 | `0x60D` | driver, passenger, rear right door and boot open: never while moving. Which door is which is not tested by hand. Rear left is unclear: 8 % of its "open" samples are while moving |
 | `0x625`, `0x54B` | lights, climate on/off (tests of 12-13 Dec 2026) |
 
-VCM answers that decode as the open projects say: `22 11 02` speed, `11 03` 12 V (x 0.08), `11 28` torque (/ 64 Nm),
+VCM answers that decode as the open projects say: `22 11 02` speed, `12 1A` speed (/ 10 km/h), `11 03` 12 V (x 0.08), `11 28` torque (/ 64 Nm),
 `11 46` motor power (x 40 W, drive only, 0 in regen), `11 51` climate power (x 0.25 kW), `11 56` gear, `11 5D` outside
 temperature (/ 2 - 40). Plausible, nothing to compare with: `11 52` other 12 V loads (x 0.1 kW), `11 83` 12 V current
 (/ 256 A), `12 03` fast charges (293) and `12 05` normal charges (3,831).
