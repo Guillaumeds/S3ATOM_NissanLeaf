@@ -226,7 +226,7 @@ def build_decoders(bc, car):
                   (f", only when {sel['name']} = {mux}" if mux is not None and sel else '')
             keys.append((s['name'], 'broadcast', m['id'], lay, s['scale'], s['offset'], s.get('unit') or None,
                          ' '.join(x for x in [m.get('comment') and f"[{m['name']}]", s.get('comment')] if x) or m['name'],
-                         s.get('check') or 'from the open database' + (', message seen on this car' if m.get('seen_on_this_car') else ', not seen on this car'),
+                         s.get('check') or 'documented in the open AZE0 database, not yet confirmed on this car' + (', message seen' if m.get('seen_on_this_car') else ', message not seen'),
                          m.get('source', 'third_party/leaf_can_bus_messages')))
 
     for q in car['diag']:

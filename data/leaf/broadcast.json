@@ -2001,7 +2001,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "See value table"
+     "comment": "See value table",
+     "check": "confirmed: 130 = left, 132 = right (the wheel then turns that way), 128 = off"
     },
     {
      "name": "Unknown_358_3",
@@ -4083,7 +4084,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "This is the parking brake (which is foot-operated on AZE0)"
+     "comment": "This is the parking brake (which is foot-operated on AZE0)",
+     "check": "confirmed: on for 232,000 samples, never once while moving; the owner says it is foot-operated"
     },
     {
      "name": "Odometer",
@@ -4864,7 +4866,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "fits the recordings: never on while moving; which door is which is from the open database, not tested by hand"
     },
     {
      "name": "BCM_DriverDoorOpen",
@@ -4875,7 +4878,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "fits the recordings: never on while moving; which door is which is from the open database, not tested by hand"
     },
     {
      "name": "BCM_RearLeftDoorOpen",
@@ -4886,7 +4890,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "unclear: on in 8 % of samples while moving; needs a test by hand"
     },
     {
      "name": "BCM_RearRightDoorOpen",
@@ -4897,7 +4902,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "fits the recordings: never on while moving; which door is which is from the open database, not tested by hand"
     },
     {
      "name": "BCM_TrunkOpen",
@@ -4909,7 +4915,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": ""
+     "comment": "",
+     "check": "fits the recordings: never on while moving; not tested by hand"
     },
     {
      "name": "BCM_FogLights",
@@ -4967,7 +4974,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "On/Off",
-     "comment": "Not the control, but the actual light"
+     "comment": "Not the control, but the actual light",
+     "check": "confirmed: the wheel then turns left"
     },
     {
      "name": "BCM_RightTurnSignalFeedback",
@@ -4979,7 +4987,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "On/Off",
-     "comment": "Not the control, but the actual light"
+     "comment": "Not the control, but the actual light",
+     "check": "confirmed: the wheel then turns right"
     },
     {
      "name": "BCM_HighBeamLights",
@@ -4991,7 +5000,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "1 - high beam lights (together with 1-2 bits of the byte #0) TODO: Verify this"
+     "comment": "1 - high beam lights (together with 1-2 bits of the byte #0) TODO: Verify this",
+     "check": "always 0 in the recordings"
     },
     {
      "name": "BCM_LeftTurnSignalCommand",
@@ -5003,7 +5013,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "On/Off",
-     "comment": "Control Value"
+     "comment": "Control Value",
+     "check": "always 0 in the recordings, also while indicating"
     },
     {
      "name": "Unknown_60D_3",
@@ -5070,7 +5081,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "On/Off",
-     "comment": "Control Value"
+     "comment": "Control Value",
+     "check": "always 0 in the recordings, also while indicating"
     },
     {
      "name": "BCM_DoorLockStatus_DriverDoor",

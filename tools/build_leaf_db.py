@@ -47,6 +47,18 @@ OVERLAY = {
 # (11-31 Dec 2026) and compared with something independent. See docs/reference/address-audit.md.
 # Signals not listed here are still "from the database only".
 SIGNAL_CHECKS = {
+    (0x5C5, 'ParkingBrakeStatus'): 'confirmed: on for 232,000 samples, never once while moving; the owner says it is foot-operated',
+    (0x60D, 'BCM_PassengerDoorOpen'): 'fits the recordings: never on while moving; which door is which is from the open database, not tested by hand',
+    (0x60D, 'BCM_DriverDoorOpen'): 'fits the recordings: never on while moving; which door is which is from the open database, not tested by hand',
+    (0x60D, 'BCM_RearRightDoorOpen'): 'fits the recordings: never on while moving; which door is which is from the open database, not tested by hand',
+    (0x60D, 'BCM_TrunkOpen'): 'fits the recordings: never on while moving; not tested by hand',
+    (0x60D, 'BCM_RearLeftDoorOpen'): 'unclear: on in 8 % of samples while moving; needs a test by hand',
+    (0x60D, 'BCM_LeftTurnSignalFeedback'): 'confirmed: the wheel then turns left',
+    (0x60D, 'BCM_RightTurnSignalFeedback'): 'confirmed: the wheel then turns right',
+    (0x358, 'TurnSignalStatus'): 'confirmed: 130 = left, 132 = right (the wheel then turns that way), 128 = off',
+    (0x60D, 'BCM_HighBeamLights'): 'always 0 in the recordings',
+    (0x60D, 'BCM_LeftTurnSignalCommand'): 'always 0 in the recordings, also while indicating',
+    (0x60D, 'BCM_RightTurnSignalCommand'): 'always 0 in the recordings, also while indicating',
     (0x002, 'SteeringAngle'): 'WRONG AS LISTED: low byte first and signed (byte 1, byte 0) / 10 = degrees; read that way it spans -616..+610',
     (0x174, 'ShifterPosition'): 'confirmed against the VCM gear (22 11 56): AA park/neutral, BB drive, 99 reverse',
     (0x176, 'TmInputRevs_abs'): 'confirmed: motor rpm, constant ratio to GPS speed; 65535 = no value',

@@ -73,7 +73,7 @@ the battery size or the chassis number. This is what each one rests on, all from
 
 ## Open: which model the car is
 
-**Not settled.** The owner says 2010. The control units answer like a later, UK-built car with a 30 kWh battery
+**Not settled.** The owner says 2010. The control units and the foot-operated parking brake point to a later, UK-built car with a 30 kWh battery
 (sold in Europe from 2016). A replaced battery or control unit would also explain some of this, so the chassis
 number on the car or its papers decides it.
 
@@ -85,6 +85,7 @@ number on the car or its papers decides it.
 | `0x54A` byte 1 | 00 | **80** ("80 in 2013+") |
 | LBC `21 01` answer | 39 bytes after `61 01` (24 kWh) | **41 bytes** (30 kWh, per OVMS) |
 | Gids when new (`0x5BC`) | no such frame on 24 kWh packs | **375** x 80 Wh = 30 kWh |
+| Parking brake (owner, 1 Jan 2027) | electric switch | **by foot** |
 
 What depends on it:
 
@@ -115,7 +116,9 @@ The open `AZE0` database is used because its layouts match this car's frames in 
 | `0x510` byte 7, `0x54A` byte 7 | outside temperature |
 | `0x55B` | SOC, insulation sensor |
 | `0x5B3`, `0x5BC` | state of health, gids |
-| `0x5C5` | odometer in km |
+| `0x5C5` | odometer in km; parking brake (232,000 samples on, never while moving) |
+| `0x358`, `0x60D` | indicators left and right: the steering wheel then turns that way |
+| `0x60D` | driver, passenger, rear right door and boot open: never while moving. Which door is which is not tested by hand. Rear left is unclear: 8 % of its "open" samples are while moving |
 | `0x625`, `0x54B` | lights, climate on/off (tests of 12-13 Dec 2026) |
 
 VCM answers that decode as the open projects say: `22 11 02` speed, `11 03` 12 V (x 0.08), `11 28` torque (/ 64 Nm),
@@ -127,8 +130,9 @@ All 16 control units in `data/leaf/ecus.json` with a response address answered o
 
 ## Not confirmed
 
-- About 120 broadcast signals have no independent reading to compare with (door, lock and indicator bits, brake
-  force, battery history in `0x5C0`, charge time). They are marked "from the open database" in
+- About 110 broadcast signals have no independent reading to compare with (locks, lights, brake force, battery
+  history in `0x5C0`, charge time). The open AZE0 database documents them, but some of its entries turned out wrong
+  on this car, so they are marked "documented in the open AZE0 database, not yet confirmed on this car" in
   [leaf-database.md](leaf-database.md). None feeds the screen or an energy figure.
 - `0x5A9` range / 10 = km follows the dash percentage, but nobody has compared it with the number on the dash.
 - `0x5F9` clock: differs from UTC by another amount on other days. Use GPS time.
