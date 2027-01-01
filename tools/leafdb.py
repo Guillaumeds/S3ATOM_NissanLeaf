@@ -358,6 +358,13 @@ class Decoder:
         if a[0] == 0x7F and len(a) >= 3 and a[2] == 0x78:
             return  # "busy, answer follows"
         req = self.last_req.get(unit)
+        # The logger sometimes asks the next question before a long answer (a fault-code list) is complete. Such an
+        # answer belongs to the earlier question: never decode it as the new one. Data answers repeat the identifier.
+        if req is not None and a[0] != 0x7F:
+            p = bytes(int(x, 16) for x in req.split(' ', 1)[1].split())
+            echo = {0x21: 2, 0x1A: 2, 0x22: 3}.get(p[0], 1)
+            if a[0] != (p[0] + 0x40) & 0xFF or a[1:echo] != p[1:echo]:
+                req = None
         if req is None:
             req = f"{unit} {(a[0] - 0x40) & 0xFF:02X}" + (f' {a[1]:02X}' if a[0] in (0x61, 0x5A) and len(a) > 1 else '')
         m = self._m(t)
@@ -551,8 +558,10 @@ STALE_KEYS = ['batt_current_a', 'batt_current2_a', 'climate_kw', 'motor_kw', 'mo
 
 
 def redo_sql():
-    return ['UPDATE minutes SET readings = json_remove(readings, %s);' % ', '.join(q(f'$.{k}') for k in STALE_KEYS),
-            'DELETE FROM faults;', 'DELETE FROM decoded_logs;']
+    # the battery controller's readings too: a fault-code list was decoded as one of them now and then
+    keys = sorted(set(STALE_KEYS) | {k[0] for k in Decoder().keys if k[1] == 'diag'})
+    return ['UPDATE minutes SET readings = json_remove(readings, %s);' % ', '.join(q(f'$.{k}') for k in keys[i:i + 50])
+            for i in range(0, len(keys), 50)] + ['DELETE FROM faults;', 'DELETE FROM decoded_logs;']
 
 
 def sync(max_files, redo=False):
