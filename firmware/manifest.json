@@ -1,0 +1,22 @@
+{
+  "name": "Leaf Logger",
+  "version": "2027.01.02.132",
+  "home_assistant_domain": "esphome",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "ota": {
+        "path": "https://guillaumeds.github.io/S3ATOM_NissanLeaf/firmware/leaf-logger.ota.bin",
+        "md5": "45cabc082bf4391b656ec8b53e4893e9",
+        "summary": "Leaf Logger 2027.01.02.132"
+      },
+      "parts": [
+        {
+          "path": "leaf-logger.factory.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ]
+}
