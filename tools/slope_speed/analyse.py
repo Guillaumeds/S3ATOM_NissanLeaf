@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """What does this car use at each speed and slope, and which speed is best? Explained in docs/reference/slope-speed.md.
 
-  g++ -O2 -o /tmp/extract tools/slope_speed/extract.cpp
-  for each logger file:  /tmp/extract FILE.BIN NUMBER > DIR/NUMBER.csv
+  python3 tools/fetch_logs.py DIR                   (then DIR/csv below)
   python3 tools/slope_speed/analyse.py DIR          (needs numpy, pandas, scipy; about half a minute)
 """
 import glob
@@ -14,7 +13,7 @@ import pandas as pd
 from scipy.optimize import least_squares
 
 COLS = ('id,boot,sec,unix,v,acc,tq,mk,mpos,mneg,cl,yaw,brk,ot,gids,osum,msum,bi,bv,lat,lon,alt,gs,hdop,fix,sat,gear,'
-        'cmin,cno').split(',')
+        'cmin,cno,soc,cmed,c18,tb,ah,turtle').split(',')
 G = 9.81
 PACK_OHM = 0.1             # assumed: heat inside the battery. Hardly changes the result
 V = np.arange(30, 131, 1.0)
