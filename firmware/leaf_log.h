@@ -3,8 +3,8 @@
 // confirmed it stored that file; an interrupted upload starts again from the oldest file.
 //
 // Three tasks, so a slow screen, Wi-Fi or card never loses CAN frames:
-//   can_task_     owns the CAN controller (500 kbit/s, Port A: G2 TX, G1 RX), asks the battery controller for
-//                 asks the car's control units for their data (read-only, see "diagnostic poller"). Encodes each
+//   can_task_     owns the CAN controller (500 kbit/s, Port A: G2 TX, G1 RX), asks
+//                 the car's control units for their data (read-only, see "diagnostic poller"). Encodes each
 //                 frame (leaf_logfmt.h) into a 1 MB buffer in PSRAM and hands it to the main loop for the
 //                 screen and status page (leaf_can, leaf_carlog). A file ("segment") starts with the first
 //                 frame, ends after 1 MB or 10 s without frames (car off).
@@ -43,6 +43,7 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 #include "leaf_logfmt.h"
+#include "leaf_poll.h"
 #include "leaf_units.h"
 
 namespace leaf_log {
@@ -228,52 +229,45 @@ static void log_frame_(uint32_t ms, uint32_t id, uint8_t dlc, const uint8_t *dat
 // Never: session changes (10), security access (27), clearing codes (14), writes (2E, 3B), actuator or
 // routine control (2F, 30 as a service, 31), resets (11).
 //
-// Per power-on, once the car's CAN has been active 15 s:
+// When (leaf_poll.h decides, from the car's own broadcasts): only while the car is on or charging, never with the
+// car off or in accessory mode, and not in the first 15 s after power-on.
 //   1. probe: 21 01 to every unit; whoever answers at all (even "not supported") is there.
-//   2. scan, once per SCAN_VERSION, only while the motor stands still: per unit 1A 81, KWP groups
-//      01..FE (unless the unit refuses service 21), then the UDS identifiers in leaf_units.h (unless it
-//      refuses service 22). Whatever gives data is remembered in NVS ("diag") and polled from then on.
-//      Progress is saved after each unit, so a scan carries on at the next stop.
-//   3. poll: each remembered item at its own interval, fault codes from every unit every 2 minutes.
-//      One request at a time, 60 ms apart (a few % of the bus at most).
+//   2. poll: the fixed list in leaf_poll.h, each at its own rate; fault codes from every unit every 10 minutes.
+//      One request at a time, at least 60 ms apart; about 90 a minute while driving.
 // Safety: any sign of trouble on the bus (bus off, error counters >= 96, > 20 bus errors in a second
 // once requests have started) stops all requests and goes back to listen-only; it tries again after
 // 60 s, at most 3 times per power-on. Units marked safety (brakes, airbag, steering, stability) are only
 // asked anything while the motor stands still.
 static const bool POLL_ENABLED = true;
-static const uint16_t SCAN_VERSION = 1;          // raise to make every logger scan again
+static const uint32_t DTC_PERIOD_MS = 600000;    // fault codes, per unit
 
 struct Ecu {
   const char *name;
   uint16_t req, rsp;
   bool safety;
-  uint8_t state;        // 0 not asked, 1 answers, 2 silent for now (asked again every minute)
+  uint8_t state;        // 0 not asked, 1 answers, 2 silent for now (the battery is asked again every minute,
+                        // the others every 10 minutes)
   uint8_t probe_tries;
   uint32_t silent_ms;   // when it went silent
   uint8_t consec_to;    // timeouts in a row (an answering unit that stops answering goes back to silent)
-  uint8_t kwp, uds;     // services: 0 unknown, 1 works, 2 refused
   uint8_t dtc;          // fault code service: 0x19, 0x18, 0 = neither works
-  uint8_t scan_phase;   // 0 identification, 1 KWP groups, 2 UDS identifiers, 3 done
-  uint16_t scan_pos;
   uint32_t ok, timeout, neg, needs_session, last_dtc_ms;
   uint8_t dtc_len;
   uint8_t dtc_data[64]; // latest fault code answer (raw)
 };
 static Ecu ecus_[sizeof(leaf_units::UNITS) / sizeof(leaf_units::UNITS[0])];
 static const int N_ECUS = sizeof(ecus_) / sizeof(ecus_[0]);
-static const int N_UDS_SCAN = sizeof(leaf_units::UDS_SCAN_IDS) / sizeof(leaf_units::UDS_SCAN_IDS[0]);
 
-struct Item { uint8_t ecu, svc; uint16_t ident; uint32_t period_ms, last_ms; uint8_t neg; };
-static const int MAX_ITEMS = 1500;
-static Item *items_ = nullptr;   // PSRAM, allocated in diag_init_
-static int max_items_ = 0, n_items_ = 0;
-static uint32_t scan_done_mask_ = 0;  // units fully scanned (bit per unit), saved with the map
+static leaf_poll::Car car_;              // what the car is doing (CAN task only)
+static leaf_poll::Plan plan_;
+static uint8_t read_neg_[leaf_poll::N_READS];  // refusals in a row: 3 = not asked again this power-on
+static int8_t read_ecu_[leaf_poll::N_READS];   // the unit of each read, index into ecus_
+static volatile uint8_t car_mode = leaf_poll::OFF;
+static uint32_t mode_on_ms_ = 0;         // when the car went from off to on or charging
 
 static volatile uint32_t lbc_ok = 0, lbc_timeout = 0, lbc_neg = 0, lbc_tx_fail = 0;  // all units together
 static volatile bool poll_on = false, poll_stopped = false;
 static char poll_why[48] = "";
-static volatile int scan_ecu = -1;       // unit being scanned, -1 = none
-static volatile uint16_t motor_rpm_ = 0; // from 0x176, to know when the car stands still
 static uint8_t poll_restarts_ = 0;
 static uint32_t poll_restart_at_ = 0;
 static bool poll_sent_any_ = false;
@@ -286,13 +280,27 @@ static uint16_t lbc_len_[6];
 // another current value that reads 37 % too high: don't use it (docs/reference/address-audit.md).
 static volatile float batt_kw = NAN;
 static volatile uint32_t batt_ms = 0;
+static volatile float batt_v = NAN, soc_pct = NAN, cap_ah = NAN;  // from the same answer as batt_kw
+// Heater and air con, each on its own (VCM 22 12 62, x 250 W, and 22 12 61, x 50 W). Published by others, first asked
+// in January 2027: not checked on this car yet. Their sum should follow the car's broadcast climate power (0x510).
+static volatile float heater_kw = NAN, ac_kw = NAN;
+static volatile uint32_t heater_ms = 0, ac_ms = 0;
+// lowest of the 96 cells (group 2), its number from 1, and the battery power read just before
+static volatile uint16_t cell_min_mv = 0;
+static volatile uint8_t cell_min_no = 0;
+static volatile float cell_min_kw = NAN;
+static volatile uint32_t cell_min_ms = 0;
+// is batt_kw current? It comes every second while driving, every 10 s standing still or charging
+static bool batt_fresh() {
+  return batt_ms != 0 && esphome::millis() - batt_ms < (car_mode == leaf_poll::DRIVING ? 3000u : 25000u);
+}
 
 // the request in flight
 static int cur_ecu_ = -1;          // -1 = none
-static int cur_item_ = -1;         // index into items_, or -1
+static int cur_read_ = -1;         // index into leaf_poll::READS, or -1
 static uint8_t cur_svc_ = 0;
 static uint16_t cur_ident_ = 0;
-static uint8_t cur_kind_ = 0;      // 0 item, 1 probe, 2 scan, 3 fault codes
+static uint8_t cur_kind_ = 0;      // 0 read, 1 probe, 3 fault codes
 static uint32_t poll_t_ = 0, poll_next_ms_ = 0;
 static uint8_t rx_buf_[512];
 static uint16_t rx_len_ = 0, rx_got_ = 0;
@@ -322,63 +330,6 @@ static bool send_req_(uint32_t ms, const Ecu &e, const uint8_t *req, uint8_t n) 
   return true;
 }
 
-static uint32_t default_period_(const Ecu &e, uint8_t svc, uint16_t ident) {
-  if (svc == 0x1A) return 0;                 // identification: once per power-on
-  if (e.rsp == 0x7BB && svc == 0x21) {       // battery: current/voltage fast, cells and temperatures 5 s
-    if (ident == 0x01) return 500;
-    if (ident == 0x02 || ident == 0x04) return 5000;
-    return 30000;
-  }
-  if (svc == 0x22 && ident >= 0xF180 && ident <= 0xF19F) return 0;   // part numbers, VIN: once
-  return 10000;
-}
-
-static void add_item_(uint8_t ecu, uint8_t svc, uint16_t ident) {
-  for (int i = 0; i < n_items_; i++)
-    if (items_[i].ecu == ecu && items_[i].svc == svc && items_[i].ident == ident) return;
-  if (n_items_ >= max_items_) return;
-  items_[n_items_++] = Item{ecu, svc, ident, default_period_(ecus_[ecu], svc, ident), 0, 0};
-}
-
-// remembered scan: [version u16][done mask u32][count u16] then count x (unit u8, svc u8, ident u16)
-static void map_save_() {
-  nvs_handle_t h;
-  if (nvs_open("diag", NVS_READWRITE, &h) != ESP_OK) return;
-  size_t sz = 8 + 4 * n_items_;
-  uint8_t *b = (uint8_t *) malloc(sz);
-  if (b) {
-    b[0] = SCAN_VERSION & 0xFF; b[1] = SCAN_VERSION >> 8;
-    memcpy(b + 2, &scan_done_mask_, 4);
-    b[6] = n_items_ & 0xFF; b[7] = n_items_ >> 8;
-    for (int i = 0; i < n_items_; i++) {
-      b[8 + 4 * i] = items_[i].ecu; b[9 + 4 * i] = items_[i].svc;
-      b[10 + 4 * i] = items_[i].ident & 0xFF; b[11 + 4 * i] = items_[i].ident >> 8;
-    }
-    nvs_set_blob(h, "map", b, sz);
-    nvs_commit(h);
-    free(b);
-  }
-  nvs_close(h);
-}
-
-static void map_load_() {
-  nvs_handle_t h;
-  if (nvs_open("diag", NVS_READONLY, &h) != ESP_OK) return;
-  size_t sz = 0;
-  if (nvs_get_blob(h, "map", nullptr, &sz) == ESP_OK && sz >= 8) {
-    uint8_t *b = (uint8_t *) malloc(sz);
-    if (b && nvs_get_blob(h, "map", b, &sz) == ESP_OK && (b[0] | (b[1] << 8)) == SCAN_VERSION) {
-      memcpy(&scan_done_mask_, b + 2, 4);
-      int n = b[6] | (b[7] << 8);
-      for (int i = 0; i < n && 8 + 4 * i + 3 < (int) sz; i++)
-        if (b[8 + 4 * i] < N_ECUS) add_item_(b[8 + 4 * i], b[9 + 4 * i], b[10 + 4 * i] | (b[11 + 4 * i] << 8));
-      for (int i = 0; i < N_ECUS; i++) if (scan_done_mask_ & (1u << i)) ecus_[i].scan_phase = 3;
-    }
-    free(b);
-  }
-  nvs_close(h);
-}
-
 static const uint16_t GATEWAY_REQ = 0x797;   // VCM
 static uint32_t gw_rest_until_ = 0;          // VCM left alone until then (see poll_tick_)
 
@@ -392,15 +343,22 @@ static void poll_done_(bool ok) {
       e.consec_to = 0;
       lbc_ok = lbc_ok + 1;
       e.state = 1;
-      if (cur_svc_ == 0x21) e.kwp = 1;
-      if (cur_svc_ == 0x22) e.uds = 1;
-      if (cur_kind_ == 2 && n >= 2) add_item_(cur_ecu_, cur_svc_, cur_ident_);   // scan hit
+      if (cur_read_ >= 0) {
+        read_neg_[cur_read_] = 0;
+        plan_.answered(cur_read_, now);
+      }
       if (cur_kind_ == 3) {
         uint8_t k = n > sizeof(e.dtc_data) ? sizeof(e.dtc_data) : n;
         portENTER_CRITICAL(&mux_);
         memcpy(e.dtc_data, rx_buf_, k);
         e.dtc_len = k;
         portEXIT_CRITICAL(&mux_);
+      }
+      if (e.req == GATEWAY_REQ && cur_svc_ == 0x22 && (cur_ident_ == 0x1262 || cur_ident_ == 0x1261) && n >= 4 &&
+          rx_buf_[0] == 0x62 && rx_buf_[1] == 0x12 && rx_buf_[2] == (cur_ident_ & 0xFF)) {
+        int v = n >= 5 ? (rx_buf_[3] << 8) | rx_buf_[4] : rx_buf_[3];
+        if (cur_ident_ == 0x1262) { heater_kw = v <= 40 ? v * 0.25f : NAN; heater_ms = now; }   // over 10 kW: not a reading
+        else { ac_kw = v <= 200 ? v * 0.05f : NAN; ac_ms = now; }
       }
       if (e.rsp == 0x7BB && cur_svc_ == 0x21 && cur_ident_ >= 1 && cur_ident_ <= 6) {
         uint16_t k = n > 256 ? 256 : n;
@@ -414,12 +372,26 @@ static void poll_done_(bool ok) {
           float volts = ((rx_buf_[20] << 8) | rx_buf_[21]) / 100.0f;
           batt_kw = -volts * (amps / 1024.0f) / 1000.0f;
           batt_ms = now;
+          batt_v = volts;
+          if (n >= 38) {
+            soc_pct = ((rx_buf_[31] << 16) | (rx_buf_[32] << 8) | rx_buf_[33]) / 10000.0f;
+            cap_ah = ((rx_buf_[35] << 16) | (rx_buf_[36] << 8) | rx_buf_[37]) / 10000.0f;
+          }
+        }
+        if (cur_ident_ == 2 && n >= 194 && rx_buf_[0] == 0x61 && rx_buf_[1] == 0x02) {
+          uint16_t lo = 5000;
+          uint8_t no = 0;
+          for (int c = 0; c < 96; c++) {
+            uint16_t mv = (rx_buf_[2 + 2 * c] << 8) | rx_buf_[3 + 2 * c];
+            if (mv > 0 && mv < lo) { lo = mv; no = c + 1; }
+          }
+          if (no) { cell_min_mv = lo; cell_min_no = no; cell_min_kw = batt_kw; cell_min_ms = now; }
         }
       }
     }
   }
   cur_ecu_ = -1;
-  cur_item_ = -1;
+  cur_read_ = -1;
   poll_next_ms_ = now + 60;  // a short gap between requests
 }
 
@@ -428,7 +400,8 @@ static void poll_timeout_() {
     Ecu &e = ecus_[cur_ecu_];
     e.timeout++;
     lbc_timeout = lbc_timeout + 1;
-    if (cur_kind_ == 1 && ++e.probe_tries >= 2) { e.state = 2; e.silent_ms = esphome::millis(); }
+    // rx_len_ > 0: it began to answer, so it is there
+    if (cur_kind_ == 1 && rx_len_ == 0 && ++e.probe_tries >= 2) { e.state = 2; e.silent_ms = esphome::millis(); }
     if (e.state == 1 && ++e.consec_to >= 5) { e.state = 2; e.silent_ms = esphome::millis(); e.consec_to = 0; }
   }
   poll_done_(false);
@@ -447,13 +420,11 @@ static void poll_rx_(uint32_t ms, uint32_t id, const uint8_t *d, uint8_t dlc) {
       lbc_neg = lbc_neg + 1;
       e.state = 1;   // it's there, it just won't do that
       e.consec_to = 0;
-      uint8_t svc = d[2], code = d[3];
+      uint8_t code = d[3];
       bool unsupported = code == 0x11;   // service not supported at all
       if (code == 0x7E || code == 0x7F || code == 0x22 || code == 0x80) e.needs_session++;
-      if (svc == 0x21 && unsupported) e.kwp = 2;
-      if (svc == 0x22 && unsupported) e.uds = 2;
       if (cur_kind_ == 3 && (unsupported || code == 0x12)) e.dtc = e.dtc == 0x19 ? 0x18 : 0;  // try the other way
-      if (cur_item_ >= 0 && items_[cur_item_].neg < 255) items_[cur_item_].neg++;
+      if (cur_read_ >= 0 && read_neg_[cur_read_] < 255) read_neg_[cur_read_]++;
       poll_done_(false);
       return;
     }
@@ -468,10 +439,17 @@ static void poll_rx_(uint32_t ms, uint32_t id, const uint8_t *d, uint8_t dlc) {
     rx_got_ = 6;
     rx_sn_ = 1;
     poll_t_ = ms;
+    e.state = 1;   // it's there, even if the rest gets lost (the selector unit's always does)
     const uint8_t fc[8] = {0x30, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     if (!send_raw_(ms, e.req, fc)) poll_done_(false);
   } else if (type == 2) {  // consecutive frame
-    if ((d[0] & 0x0F) != (rx_sn_ & 0x0F)) { poll_done_(false); return; }
+    if (rx_len_ == 0) return;
+    if ((d[0] & 0x0F) != (rx_sn_ & 0x0F)) {  // a piece is missing: not asked again before its next turn
+      e.timeout++;
+      lbc_timeout = lbc_timeout + 1;
+      poll_done_(false);
+      return;
+    }
     rx_sn_++;
     for (int i = 1; i < dlc && rx_got_ < rx_len_; i++) rx_buf_[rx_got_++] = d[i];
     poll_t_ = ms;
@@ -514,7 +492,7 @@ static void poll_restart_check_(uint32_t ms) {
   poll_on = true;
 }
 
-static void start_req_(uint32_t ms, int ecu, int item, uint8_t kind, uint8_t svc, uint16_t ident) {
+static void start_req_(uint32_t ms, int ecu, int read, uint8_t kind, uint8_t svc, uint16_t ident) {
   Ecu &e = ecus_[ecu];
   uint8_t r[4];
   uint8_t n;
@@ -523,7 +501,7 @@ static void start_req_(uint32_t ms, int ecu, int item, uint8_t kind, uint8_t svc
   else if (svc == 0x19) { r[0] = 0x19; r[1] = 0x02; r[2] = 0xFF; n = 3; }
   else { r[0] = svc; r[1] = ident & 0xFF; n = 2; }
   if (send_req_(ms, e, r, n)) {
-    cur_ecu_ = ecu; cur_item_ = item; cur_kind_ = kind; cur_svc_ = svc; cur_ident_ = ident;
+    cur_ecu_ = ecu; cur_read_ = read; cur_kind_ = kind; cur_svc_ = svc; cur_ident_ = ident;
     poll_t_ = ms;
     rx_len_ = rx_got_ = 0;
   } else {
@@ -531,53 +509,43 @@ static void start_req_(uint32_t ms, int ecu, int item, uint8_t kind, uint8_t svc
   }
 }
 
-// next scan request for unit i; false when that unit is finished
-static bool scan_step_(uint32_t ms, int i) {
-  Ecu &e = ecus_[i];
-  for (;;) {
-    if (e.scan_phase == 0) { e.scan_phase = 1; e.scan_pos = 0; start_req_(ms, i, -1, 2, 0x1A, 0x81); return true; }
-    if (e.scan_phase == 1) {
-      if (e.kwp == 2 || e.scan_pos >= 0xFE) { e.scan_phase = 2; e.scan_pos = 0; continue; }
-      e.scan_pos++;
-      start_req_(ms, i, -1, 2, 0x21, e.scan_pos);
-      return true;
-    }
-    if (e.scan_phase == 2) {
-      if (e.uds == 2 || e.scan_pos >= N_UDS_SCAN) { e.scan_phase = 3; continue; }
-      start_req_(ms, i, -1, 2, 0x22, leaf_units::UDS_SCAN_IDS[e.scan_pos++]);
-      return true;
-    }
-    return false;
-  }
+static bool silent_due_(const Ecu &e, uint32_t ms) {
+  return e.state == 2 && ms - e.silent_ms > (e.rsp == 0x7BB ? 60000u : 600000u);
 }
 
 static void poll_tick_(uint32_t ms) {
+  leaf_poll::Mode mode = car_.mode(ms);
+  if (mode != leaf_poll::OFF && car_mode == leaf_poll::OFF) {
+    mode_on_ms_ = ms;
+    for (Ecu &e : ecus_) if (e.state == 2) { e.state = 0; e.probe_tries = 0; }  // just switched on: ask again
+  }
+  car_mode = mode;
   poll_restart_check_(ms);
   if (!poll_on) return;
   if (cur_ecu_ >= 0) {
     if (ms - poll_t_ > 500) poll_timeout_();
     return;
   }
-  // only while the car is on (frames in the last second), and not in the first 15 s after power-on
-  if (ms < 15000 || can_last_ms == 0 || ms - can_last_ms > 1000) return;
+  // only while the car is on or charging, and not in the first 15 s after power-on
+  if (mode == leaf_poll::OFF || ms < 15000 || ms - mode_on_ms_ < 5000) return;
   if ((int32_t) (ms - poll_next_ms_) < 0) return;
-  bool standing = motor_rpm_ < 30;
+  bool standing = car_.still();
 
   // 1. probe units not asked yet, the VCM last. The VCM is also the gateway to the EV-CAN (battery,
   //    inverter, charger): on 18 Dec 2026 the battery stopped answering right after the VCM had been asked.
-  //    So the battery etc. are asked first, and a silent unit is asked again every minute (one try) after
-  //    the VCM has been left alone for 6 s.
+  //    So the battery etc. are asked first, and a silent unit is asked again (one try) after the VCM has
+  //    been left alone for 6 s: the battery every minute, the others every 10 minutes.
   bool reprobe = false;
   for (int i = 0; i < N_ECUS; i++) {
     Ecu &e = ecus_[i];
-    if (e.state == 2 && ms - e.silent_ms > 60000) reprobe = true;
+    if (silent_due_(e, ms)) reprobe = true;
   }
   if (reprobe && gw_rest_until_ == 0) gw_rest_until_ = ms + 6000;
   bool gw_resting = gw_rest_until_ != 0 && (int32_t) (ms - gw_rest_until_) < 0;
   if (gw_rest_until_ != 0 && !gw_resting) {
     for (int i = 0; i < N_ECUS; i++) {
       Ecu &e = ecus_[i];
-      if (e.state == 2 && ms - e.silent_ms > 60000) { e.state = 0; e.probe_tries = 1; }
+      if (silent_due_(e, ms)) { e.state = 0; e.probe_tries = 1; }
     }
     gw_rest_until_ = 0;
   }
@@ -588,45 +556,26 @@ static void poll_tick_(uint32_t ms) {
       if (e.state == 0 && (standing || !e.safety)) { start_req_(ms, i, -1, 1, 0x21, 0x01); return; }
     }
   }
-  // 2. due items (most overdue first, so the battery's fast group never waits behind a scan)
-  int best = -1;
-  int32_t best_late = 0;
-  for (int i = 0; i < n_items_; i++) {
-    Item &it = items_[i];
-    const Ecu &e = ecus_[it.ecu];
-    if (it.neg >= 3 || e.state != 1 || (e.safety && !standing)) continue;
-    if (gw_resting && e.req == GATEWAY_REQ) continue;
-    if (it.period_ms == 0 && it.last_ms != 0) continue;            // once per power-on
-    int32_t late = it.last_ms == 0 ? 1000000 : (int32_t) (ms - it.last_ms - it.period_ms);
-    if (late >= 0 && (best < 0 || late > best_late)) { best = i; best_late = late; }
-  }
-  if (best >= 0) {
-    items_[best].last_ms = ms;
-    start_req_(ms, items_[best].ecu, best, 0, items_[best].svc, items_[best].ident);
+  // 2. the fixed list
+  int r = plan_.next(ms, mode, [&](int i) {
+    const Ecu &e = ecus_[read_ecu_[i]];
+    return e.state == 1 && read_neg_[i] < 3 && !(e.safety && !standing) && !(gw_resting && e.req == GATEWAY_REQ);
+  });
+  if (r >= 0) {
+    plan_.sent(r, ms, mode);
+    start_req_(ms, read_ecu_[r], r, 0, leaf_poll::READS[r].svc, leaf_poll::READS[r].ident);
     return;
   }
-  // 3. fault codes, every 2 minutes per unit
+  // 3. fault codes, every 10 minutes per unit
+  if (!plan_.slow_ok(ms)) return;
   for (int i = 0; i < N_ECUS; i++) {
     Ecu &e = ecus_[i];
     if (e.state != 1 || e.dtc == 0 || (e.safety && !standing)) continue;
     if (gw_resting && e.req == GATEWAY_REQ) continue;
-    if (e.last_dtc_ms != 0 && ms - e.last_dtc_ms < 120000) continue;
+    if (e.last_dtc_ms != 0 && ms - e.last_dtc_ms < DTC_PERIOD_MS) continue;
     e.last_dtc_ms = ms;
+    plan_.slow_sent(ms);
     start_req_(ms, i, -1, 3, e.dtc, 0);
-    return;
-  }
-  // 4. scan, standing still only; progress is saved after each unit
-  if (!standing) return;
-  for (int i = 0; i < N_ECUS; i++) {
-    Ecu &e = ecus_[i];
-    if (e.state != 1 || e.scan_phase == 3) continue;
-    if (gw_resting && e.req == GATEWAY_REQ) return;
-    scan_ecu = i;
-    if (scan_step_(ms, i)) return;
-    scan_done_mask_ |= 1u << i;
-    map_save_();
-    ESP_LOGI(TAG, "diagnostic scan: %s done, %d items so far", e.name, n_items_);
-    scan_ecu = -1;
     return;
   }
 }
@@ -639,17 +588,10 @@ static void diag_init_() {
     ecus_[i].name = u.name; ecus_[i].req = u.req; ecus_[i].rsp = u.rsp; ecus_[i].safety = u.safety;
     ecus_[i].dtc = 0x19;
   }
-  items_ = (Item *) heap_caps_malloc(sizeof(Item) * MAX_ITEMS, MALLOC_CAP_SPIRAM);
-  max_items_ = MAX_ITEMS;
-  if (items_ == nullptr) { items_ = (Item *) malloc(sizeof(Item) * 64); max_items_ = items_ ? 64 : 0; }
-  n_items_ = 0;
-  // the battery groups we already know, then whatever an earlier scan found
-  for (int i = 0; i < N_ECUS; i++)
-    if (ecus_[i].rsp == 0x7BB)
-      for (uint8_t g : {0x01, 0x02, 0x04, 0x03, 0x05, 0x06}) add_item_(i, 0x21, g);
-  map_load_();
+  for (int r = 0; r < leaf_poll::N_READS; r++)
+    for (int i = 0; i < N_ECUS; i++)
+      if (ecus_[i].req == leaf_poll::READS[r].req) read_ecu_[r] = i;
 }
-
 
 static void can_task_(void *) {
   twai_general_config_t g = TWAI_GENERAL_CONFIG_DEFAULT(
@@ -679,7 +621,7 @@ static void can_task_(void *) {
       memcpy(fr.data, m.data, fr.dlc);
       xQueueSend(frames_q_, &fr, 0);
       log_frame_(ms, fr.id, fr.dlc, fr.data);
-      if (fr.id == 0x176 && fr.dlc >= 4) motor_rpm_ = (fr.data[2] << 8) | fr.data[3];
+      car_.frame(ms, fr.id, fr.data, fr.dlc);
       if (fr.id >= 0x700 && fr.id <= 0x7FF && cur_ecu_ >= 0) poll_rx_(ms, fr.id, fr.data, fr.dlc);
     }
     poll_tick_(ms);
@@ -1119,19 +1061,16 @@ static void json(std::string &s) {
     s += '"';
   }
   s += "}},";
-  // every unit: st 1 answers / 2 silent / 0 not asked; kwp/uds 1 works, 2 refused; scan phase 3 = done;
+  // mode: what the car is doing, which sets the rates. Every unit: st 1 answers / 2 silent / 0 not asked;
   // dtc = latest fault code answer, raw (59 02 .. UDS, 58 .. KWP)
-  int sc = scan_ecu;
-  snprintf(b, sizeof(b), "\"diag\":{\"items\":%d,\"restarts\":%u,\"scanning\":\"%s\",\"rpm\":%u,\"units\":{", n_items_,
-           (unsigned) poll_restarts_, sc >= 0 && sc < N_ECUS ? ecus_[sc].name : "", (unsigned) motor_rpm_);
+  snprintf(b, sizeof(b), "\"diag\":{\"mode\":\"%s\",\"restarts\":%u,\"rpm\":%u,\"units\":{",
+           leaf_poll::MODE_NAMES[car_mode], (unsigned) poll_restarts_, (unsigned) car_.rpm());
   s += b;
   for (int i = 0; i < N_ECUS; i++) {
     const Ecu &e = ecus_[i];
-    int items = 0;
-    for (int k = 0; k < n_items_; k++) if (items_[k].ecu == i) items++;
-    snprintf(b, sizeof(b), "%s\"%s\":{\"st\":%u,\"ok\":%u,\"to\":%u,\"neg\":%u,\"ses\":%u,\"kwp\":%u,\"uds\":%u,\"scan\":%u,\"items\":%d,\"dtc_svc\":%u,\"dtc\":\"",
+    snprintf(b, sizeof(b), "%s\"%s\":{\"st\":%u,\"ok\":%u,\"to\":%u,\"neg\":%u,\"ses\":%u,\"dtc_svc\":%u,\"dtc\":\"",
              i ? "," : "", e.name, e.state, (unsigned) e.ok, (unsigned) e.timeout, (unsigned) e.neg, (unsigned) e.needs_session,
-             e.kwp, e.uds, e.scan_phase, items, e.dtc);
+             e.dtc);
     s += b;
     uint8_t d[64];
     uint8_t n;
