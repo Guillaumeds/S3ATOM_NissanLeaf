@@ -2,7 +2,7 @@
 //
 // Touch:  tap or swipe left   next page, and stay there
 //         swipe right         the page before
-//         the charge plug lock switch on the dash: auto side = next, lock side = the page before (car on, not charging)
+//         the charge plug lock switch on the dash: auto side = next, lock side = the page before
 //         hold                let the pages change by themselves every 5 s (remembered after a restart)
 // The film sits between the last page and the first, in both directions; a tap or swipe skips it.
 //
@@ -257,10 +257,8 @@ static void tick() {
     const bool on = leaf_can::flick > 0;
     leaf_can::flick = 0;
     leaf_status::flicks++;
-    if (leaf_log::car_mode != leaf_poll::CHARGING) {
-      by_hand_();
-      if (on) next_(); else before_();
-    }
+    by_hand_();
+    if (on) next_(); else before_();
   }
   if (film_on_) { film_tick_(now); return; }
   if (hint_until_ != 0 && (int32_t) (now - hint_until_) > 0) { hint_until_ = 0; model.hint[0] = 0; draw_ms_ = 0; }

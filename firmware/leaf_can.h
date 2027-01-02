@@ -11,7 +11,7 @@
 //   0x284 (20 ms)  speed: bytes 4-5 / 100 km/h (0.7 % under GPS)
 //   0x355          bytes 2-3 / 100 km/h: the speed the dash shows, 1.12 x real (80 shown = 71 real); 65535 = no value
 //   0x510 byte 4 & 0x06: charge plug lock switch, 0x06 middle, 0x02 auto side, 0x04 lock side (0xFF = no value).
-//                  byte 1 bits 0-2: 0 = not charging. It stays where it is put, so only leaving the middle counts.
+//                  It stays where it is put, so only leaving the middle counts. Works while charging too.
 //   0x625 byte 0 bit 0: rear window demister on
 //   0x5BC          gids (energy left): top 10 bits of bytes 0-1, only when byte 5 bit 4 = 0; 1023 = no value
 //   0x510 byte 2   high half: energy counter of the other 12 V loads, 0.02 Wh a count, wraps at 15. 0.34 kW on
@@ -31,7 +31,7 @@ static uint32_t ids_seen = 0;
 static float motor_rpm = NAN, motor_kw = NAN, climate_kw = NAN;
 static float speed_kmh = NAN, gids = NAN, other_kw = NAN;
 static float dash_kmh = NAN;   // as shown to the driver
-static int8_t flick = 0;       // pages to go: +1 lock switch flicked to auto, -1 to lock, not charging; leaf_screen.h clears it
+static int8_t flick = 0;       // pages to go: +1 lock switch flicked to auto, -1 to lock; leaf_screen.h clears it
 static uint8_t lock_last_ = 0;
 static bool demist = false;
 static float push_ms2 = NAN;   // 0x292, average of the last second
@@ -62,7 +62,7 @@ static void on_frame(uint32_t id, const uint8_t *x, uint8_t n) {
   }
   if (id == 0x510 && n >= 5 && x[4] != 0xFF && (x[4] & 0x06) != 0) {
     const uint8_t at = x[4] & 0x06;
-    if (lock_last_ == 0x06 && at != 0x06 && (x[1] & 0x07) == 0) flick = at == 0x02 ? 1 : -1;
+    if (lock_last_ == 0x06 && at != 0x06) flick = at == 0x02 ? 1 : -1;
     lock_last_ = at;
   }
   if (id == 0x292 && n >= 2) {
