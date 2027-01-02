@@ -40,7 +40,7 @@ Decided only from what the car broadcasts itself (IDs below 0x700), never from a
 
 The requests a minute come from replaying all recordings of December 2026 through the new code. Nothing is asked in
 the first 15 s after the logger starts, or the first 5 s after the car is switched on. One request at a time, at least
-60 ms apart, never more than 5 in a second.
+60 ms apart, never more than 5 in a second once the units have been found (the first few seconds).
 
 ## What it asks, and how often
 
