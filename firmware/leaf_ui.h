@@ -128,8 +128,8 @@ static void page_power(const Model &m) {
   card(208, 130, 106, 78);
   text(art::TXT, 218, 150, "Range", BLUE);
   text(art::TXT, 304, 150, "km", GREY, RIGHT);
-  text(art::BIG, 218, 189, num(b, sizeof(b), e.km, 0), e.weak ? AMBER : WHITE);
-  if (!std::isnan(e.km)) bar(218, 196, 86, 5, e.km / 100, {20, 92, 190}, ICE, {25, 38, 50});
+  text(art::BIG, 218, 189, num(b, sizeof(b), e.safe_km(), 0), e.weak ? AMBER : WHITE);
+  if (!std::isnan(e.km)) bar(218, 196, 86, 5, e.safe_km() / 80, {20, 92, 190}, ICE, {25, 38, 50});
 }
 
 // ---------------------------------------------------------------- 2: distance left, and what would change it
@@ -137,15 +137,15 @@ static void page_range(const Model &m) {
   const leaf_range::Est &e = *m.est;
   char b[32], s[64];
   bool ok = !std::isnan(e.km);
-  int x = text(art::HUGE, 12, 102, num(b, sizeof(b), e.km, 0), e.weak ? AMBER : WHITE);
+  int x = text(art::HUGE, 12, 102, num(b, sizeof(b), e.safe_km(), 0), e.weak ? AMBER : WHITE);
   text(art::MID, x + 6, 102, "km", ICE);
   if (!ok) { text(art::MID, 16, 150, "Drive a little and it appears", GREY); return; }
   snprintf(s, sizeof(s), "At %.0f km/h", roundf(e.speed));
   text(art::MID, 308, 60, s, WHITE, RIGHT);
   snprintf(s, sizeof(s), "heater %s kW", num(b, sizeof(b), e.climate_kw, 1));
   text(art::TXT, 308, 82, s, GREY, RIGHT);
-  snprintf(s, sizeof(s), "could be %.0f km", e.km * leaf_range::LOW_SIDE);
-  text(art::TXT, 308, 103, s, AMBER, RIGHT);
+  snprintf(s, sizeof(s), "likely %.0f km", e.km);
+  text(art::TXT, 308, 103, s, GREEN, RIGHT);
 
   card(8, 114, 304, 104);
   float slow = fmaxf(40, roundf((e.speed - 20) / 10) * 10), fast = fminf(120, roundf((e.speed + 20) / 10) * 10);
@@ -153,13 +153,15 @@ static void page_range(const Model &m) {
   snprintf(row[0].name, 24, "At %.0f", slow); row[0].km = leaf_range::km_at(e, slow, true); row[0].c = GREEN;
   snprintf(row[1].name, 24, "At %.0f", fast); row[1].km = leaf_range::km_at(e, fast, true); row[1].c = FIRE;
   snprintf(row[2].name, 24, "No heat"); row[2].km = leaf_range::km_at(e, e.speed, false); row[2].c = WARM;
-  float most = e.km;
+  const float now = e.safe_km();
+  float most = now;
+  for (auto &r : row) r.km *= leaf_range::LOW_SIDE;   // cautious, like the big figure
   for (auto &r : row) most = fmaxf(most, r.km);
   for (int i = 0; i < 3; i++) {
     int y = 142 + i * 31;
     text(art::MID, 20, y, row[i].name, WHITE);
     bar(124, y - 13, 126, 10, row[i].km / most, mix(row[i].c, {0, 0, 0}, .55f), row[i].c, {25, 38, 50});
-    int t = 124 + (int) (126 * e.km / most);
+    int t = 124 + (int) (126 * now / most);
     panel(t - 1, y - 17, 2, 18, 1, WHITE, 200);     // where "now" is
     text(art::MID, 302, y, num(b, sizeof(b), row[i].km, 0), WHITE, RIGHT);
   }
@@ -205,7 +207,7 @@ static void page_pace(const Model &m) {
     snprintf(s, sizeof(s), "quickest %.0f", roundf(a.quick / 5) * 5);
     text(art::TXT, 300, y + 27, s, ICE, RIGHT);
     if (a.held) snprintf(s, sizeof(s), "Ease off: weak cell, keep under %.0f kW", a.cap_kw);
-    else if (a.saving) snprintf(s, sizeof(s), "Only %.0f km left: slower goes further", m.est->km);
+    else if (a.saving) snprintf(s, sizeof(s), "Only %.0f km left: slower goes further", m.est->safe_km());
     else snprintf(s, sizeof(s), "Quickest trip with %.0f kW charging", leaf_range::CHARGE_KW);
     text(art::TXT, 160, y + 52, s, a.held || a.saving ? AMBER : GREY, CENTER);
   }

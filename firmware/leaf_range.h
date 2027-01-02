@@ -27,6 +27,8 @@ static const float RESERVE_GIDS = 11;                      // about 5 % on the d
 static const float STYLE_PRIOR_KM = 2, STYLE_KM = 8, WH_KM = 15, SPEED_KM = 0.7f;
 static const float WEAK_CELL_MV = 3000;                    // a cell under this while driving: warn
 
+static const float LOW_SIDE = 0.55f;   // 9 in 10 checks on recorded drives ended above this share of the estimate
+
 struct In {
   float v_kmh, batt_kw, motor_kw, climate_kw, other_kw;    // NaN = unknown (batt_kw: NaN when stale)
   float gids, cell_min_mv;
@@ -45,6 +47,7 @@ struct Est {
   int weak_s_ = 0;
 
   void reset() { *this = Est(); }
+  float safe_km() const { return km * LOW_SIDE; }   // the big figure on the screen: cautious
 
   static float road(float v) { return ROAD_F + ROAD_K * v * v; }
 
@@ -200,9 +203,9 @@ static Advice advise(const Est &e, float slope, float cap_kw) {
   a.quick = fminf(120.0f, cbrtf((CHARGE_KW * 1000 + aux_w) / (2 * ROAD_K * e.style)));
   a.far = fmaxf(30.0f, cbrtf(aux_w / (2 * ROAD_K * e.style)));
   a.best = a.quick;
-  // Near the end of the battery the quickest speed is no use: from 30 km left down to 10, move towards thrift.
-  if (e.km < 30) {
-    const float thrift = fmaxf(50.0f, a.far), f = fmaxf(0.0f, (e.km - 10) / 20);
+  // Near the end of the battery the quickest speed is no use: from 20 cautious km left down to 5, move towards thrift.
+  if (e.safe_km() < 20) {
+    const float thrift = fmaxf(50.0f, a.far), f = fmaxf(0.0f, (e.safe_km() - 5) / 15);
     a.best = thrift + (a.quick - thrift) * f;
     a.saving = true;
   }
@@ -223,7 +226,6 @@ static float km_at(const Est &e, float v_kmh, bool heater) {
   const float wh = e.style * Est::road(v_kmh) + aux / (v_kmh == e.speed ? mean : v_kmh);
   return wh > 0 ? e.km * e.wh_km / wh : NAN;
 }
-static const float LOW_SIDE = 0.55f;   // 9 in 10 checks on recorded drives ended above this share of the estimate
 
 static Est est;
 static Trip trip;
