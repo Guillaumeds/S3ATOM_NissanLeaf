@@ -153,46 +153,50 @@ static void page_range(const Model &m) {
   snprintf(s, sizeof(s), "at %d, no heat", easy);
   text(art::TXT, 168, 119, s, GREY);
 
-  // kWh of this trip, then kWh per 100 km against speed (on the dash) with the present heating
-  const int y = 142;
+  // kWh of this trip, then km left against speed (on the dash) with the present charge and heating
+  const int y = 140;
   int x = text(art::TXT, 14, y, "used", GREY);
   x = text(art::TXT, x + 6, y, num(b, sizeof(b), m.trip->kwh(), 1), WHITE);
   text(art::TXT, x + 5, y, "kWh", GREY);
   snprintf(s, sizeof(s), "%s kWh/100 km", num(b, sizeof(b), ok ? e.left.wh_km_this_way() / 10 : NAN, 1));
   text(art::TXT, 308, y, s, GREY, RIGHT);
 
-  const float X0 = 34, X1 = 308, Y0 = 196, Y1 = 152, V0 = 30, V1 = 130, KNOWN = 100;   // few recordings above KNOWN
-  auto use = [&](float d) { return e.wh_at(d / m.dash_x) / 10; };
-  float lo = 1e9f, hi = 0;
-  for (float d = V0; d <= V1; d += 5) { lo = fminf(lo, use(d)); hi = fmaxf(hi, use(d)); }
-  lo = floorf(lo / 5) * 5; hi = fmaxf(lo + 10, ceilf(hi / 5) * 5);
+  const float X0 = 42, X1 = 308, Y0 = 199, Y1 = 149, V0 = 30, V1 = 130, KNOWN = 100;   // few recordings above KNOWN
+  auto reach = [&](float d) { return ok ? e.km_at(d / m.dash_x) : 0; };
+  float hi = 0;
+  for (float d = V0; d <= V1; d += 5) hi = fmaxf(hi, reach(d));
+  const float step = hi > 100 ? 50 : hi > 40 ? 20 : hi > 20 ? 10 : 5;
+  hi = fmaxf(step, ceilf(hi / step) * step);
   auto px_ = [&](float d) { return X0 + (X1 - X0) * (d - V0) / (V1 - V0); };
-  auto py_ = [&](float u) { return Y0 - (Y0 - Y1) * (u - lo) / (hi - lo); };
+  auto py_ = [&](float u) { return Y0 - (Y0 - Y1) * u / hi; };
   for (int k = 0; k < 2; k++) {
-    const float u = k ? hi : lo;
+    const float u = k ? hi : 0;
     panel((int) X0, (int) py_(u), (int) (X1 - X0), 1, 0, EDGE);
     snprintf(s, sizeof(s), "%.0f", u);
     text(art::TXT, (int) X0 - 6, (int) py_(u) + 6, s, GREY, RIGHT);
   }
-  for (int d = 40; d <= 120; d += 20) {
+  text(art::TXT, 312, 216, "km/h", GREY, RIGHT);
+  for (int d = 40; d <= 100; d += 20) {
     snprintf(s, sizeof(s), "%d", d);
-    text(art::TXT, (int) px_(d), 214, s, fabsf(at - d) < 10 ? WHITE : GREY, CENTER);
+    text(art::TXT, (int) px_(d), 216, s, fabsf(at - d) < 10 ? WHITE : GREY, CENTER);
   }
   auto tint = [](float d) { return mix(BLUE, FIRE, fminf(1, fmaxf(0, (d - 70) / 60))); };
   for (int i = (int) X0; i <= (int) X1; i++) {              // light under the curve
-    const float d = V0 + (i - X0) * (V1 - V0) / (X1 - X0), t = py_(use(d));
+    const float d = V0 + (i - X0) * (V1 - V0) / (X1 - X0), t = py_(reach(d));
     for (int j = (int) t + 1; j < (int) Y0; j++) dot(i, j, tint(d), (int) (70 * (1 - (j - t) / (Y0 - t + 1))));
   }
-  for (float d = V0; d <= V1; d += .25f) {
+  for (float d = V0; ok && d <= V1; d += .25f) {
     if (d > KNOWN && ((int) ((d - KNOWN) / 2.5f) & 1)) continue;   // dashed: worked out, not measured
-    disc(px_(d), py_(use(d)), 1.6f, tint(d));
+    disc(px_(d), py_(reach(d)), 1.6f, tint(d));
   }
-  if (moving) disc(px_(easy), py_(use(easy)), 4, GREEN);
-  if (at >= V0) {                                           // you are here
-    const float d = fminf(V1, at), cx = px_(d), cy = py_(use(d));
+  if (moving) disc(px_(easy), py_(reach(easy)), 4, GREEN);
+  if (ok && at >= V0) {                                     // you are here
+    const float d = fminf(V1, at), cx = px_(d), cy = py_(reach(d));
     panel((int) cx, (int) cy, 1, (int) (Y0 - cy), 0, WHITE, 150);
     glow(cx, cy, 14, ICE, 150); disc(cx, cy, 5, WHITE);
   }
+  const bool left = ok && at >= 75;                         // under the curve, clear of the marker
+  text(art::TXT, left ? (int) X0 + 5 : (int) X1 - 2, (int) Y0 - 5, "km by speed", WHITE, left ? LEFT : RIGHT);
 }
 
 // ---------------------------------------------------------------- 3: the heating going on and off, and the driving
