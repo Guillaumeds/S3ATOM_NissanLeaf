@@ -22,6 +22,7 @@
 #include "leaf_can.h"
 #include "leaf_gps.h"
 #include "leaf_log.h"
+#include "leaf_status.h"
 #include "leaf_ui.h"
 
 extern "C" const uint8_t leaf_film_start[], leaf_film_end[];
@@ -135,6 +136,8 @@ static bool film_play_() {
 static void go_(uint8_t p, bool slide);
 static void film_end_() {
   ESP_LOGI(TAG, "film: %d of %d pictures shown", film_drawn_, film_frames_);
+  leaf_status::film_shown = film_drawn_;
+  leaf_status::film_total = film_frames_;
   film_on_ = film_start_ = false;
   leaf_log::card_hold = false;
   go_(leaf_ui::POWER, false);
@@ -179,6 +182,7 @@ static void cycle_(bool on) {
   if (nvs_open("screen", NVS_READWRITE, &h) == ESP_OK) { nvs_set_u8(h, "cycle", on); nvs_commit(h); nvs_close(h); }
 }
 static void tap_() {
+  leaf_status::taps++;
   if (film_on_) { film_end_(); return; }
   model.hint[0] = 0;
   if (model.cycle) { cycle_(false); hint_("Staying here. Tap: next", 2500); return; }
@@ -200,10 +204,12 @@ static void touch_(uint32_t now) {
   last = now;
   uint8_t reg = 0x02, n = 0;
   if (i2c_->write_readv(0x38, &reg, 1, &n, 1) != esphome::i2c::ERROR_OK) {
+    if (errors > 20) leaf_status::touch_ok = 0;
     if (errors < 255 && ++errors == 21) ESP_LOGW(TAG, "touch chip not answering");
     return;
   }
   errors = 0;
+  leaf_status::touch_ok = 1;
   n &= 0x0F;
   bool t = n == 1 || n == 2;
   if (t && !down) { down = true; used = false; since = now; }
@@ -235,6 +241,7 @@ static void tick() {
   leaf_ui::draw(model, (leaf_ui::Page) page_);
   push_(canvas_);
   leaf_log::screen_done();
+  leaf_status::draw_ms = (int) (esphome::millis() - now);
 }
 
 static void line(int i, uint8_t state, const char *fmt, ...) {   // a line of the Logger page
