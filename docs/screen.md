@@ -23,8 +23,10 @@ Code: `firmware/leaf_range.h` (plain C++). Checked on the drives of 12-31 Decemb
   0.55 x the estimate; the estimate itself is shown as "likely". Early on 31 December even the cautious one was too high.
 - **Energy per km** ahead was typically 16 % off. Above 90 km/h it is an extrapolation.
 - **Quickest speed** assumes 20 kW charging. No powerful fast charge is recorded yet. At 4 kW it would be about 65 km/h.
-- **Slope** is from GPS height over the last 400 m, good to about 1 %. Recorded power follows it.
-- **Stay under** comes from the weakest cell's voltage and an assumed 16 mV per kW, down to 3.1 V.
+- **Slope** is from the car's acceleration sensor (`0x292`) less the change of speed, with its zero corrected by GPS
+  height; `docs/reference/slope-speed.md` has the tests.
+- **Stay under** comes from the weakest cell's voltage and an assumed 16 mV per kW, down to 3.1 V. Below 80 gids it is never more than
+  20 kW: above that, cell 18 fell under 3.0 V in about half the recorded cases.
 - The speed advice knows nothing about speed limits, traffic or where chargers are.
 
 ## How it is made
