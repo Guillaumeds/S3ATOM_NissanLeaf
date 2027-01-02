@@ -343,6 +343,9 @@ script:
                       level: WARN
                       tag: update
                       format: "Firmware update starting"
+                  # the screen stands still while it downloads (1 to 4 minutes)
+                  - lambda: leaf_screen::hint_("Installing an update", 300000);
+                  - delay: 500ms
                   - update.perform:
                       id: fw_update
 
