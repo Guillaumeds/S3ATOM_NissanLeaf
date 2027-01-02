@@ -2,13 +2,15 @@
 // tools/test_range.sh can run the same code over recorded drives.
 //
 // Power, at the battery:
+//   heating     = heater + air con + rear window demister (12 V; its share is what the other loads take above their
+//                 normal level while it's on, about 0.35 kW). The seat warmers have no known signal yet.
 //   auxiliaries = heater + air con (0x510 figure x 1.2, what the battery really supplies) + lights, fans, 12 V etc.
 //                 (0x510 energy counter; 0.35 kW if missing)
 //   driving     = whole-car battery power - auxiliaries (negative = regenerating)
 //
 // Distance left = energy left / energy per km, "if you carry on at this speed with this heater":
-//   energy per km  road load F + K v^2 at the speed of the last kilometre or so, times how this drive has compared
-//                  with that formula over the last ~8 km (wind, wet, tyres, style), plus auxiliaries / average speed.
+//   energy per km  road load F + K v^2 + R / v (steady driving on the flat, docs/reference/slope-speed.md) at the speed
+//                  of the last kilometre or so, times how this drive has compared with that formula over the last ~8 km (wind, wet, tyres, style), plus auxiliaries / average speed.
 //   energy left    the car's gids down to RESERVE_GIDS, times the Wh each gid has really given. Nominally a gid is
 //                  80 Wh, but cell 18 sags under load and the car then takes gids away: nonstop drives of 10 km and
 //                  more gave 26 to 84 Wh (Dec 2026). It starts at PRIOR_WH and learns during the drive. The state of
@@ -19,43 +21,56 @@
 
 namespace leaf_range {
 
-static const float CLIMATE_X = 1.2f, OTHER_KW = 0.35f;
-static const float ROAD_F = 105.0f, ROAD_K = 0.0098f;      // Wh/km; K per (km/h)^2
+static const float CLIMATE_X = 1.2f, OTHER_KW = 0.35f, DEMIST_KW = 0.35f;
+static const float ROAD_F = 80.4f, ROAD_K = 0.0105f, ROAD_R = 150;   // Wh/km; K per (km/h)^2; R in W
 static const float PRIOR_WH = 50, PRIOR_GIDS = 15;         // Wh per gid before this drive has shown its own
 static const float WH_MIN = 20, WH_MAX = 80;
-static const float RESERVE_GIDS = 11;                      // about 5 % on the dash
-static const float STYLE_PRIOR_KM = 2, STYLE_KM = 8, WH_KM = 15, SPEED_KM = 0.7f;
+static const float RESERVE_GIDS = 5;                       // the last few a Leaf can't use; no safety margin in here
+static const float STYLE_PRIOR_KM = 2, STYLE_START = 1.1f, STYLE_KM = 8, WH_KM = 15, SPEED_KM = 0.7f;
 static const float WEAK_CELL_MV = 3000;                    // a cell under this while driving: warn
-
-static const float LOW_SIDE = 0.55f;   // 9 in 10 checks on recorded drives ended above this share of the estimate
 
 struct In {
   float v_kmh, batt_kw, motor_kw, climate_kw, other_kw;    // NaN = unknown (batt_kw: NaN when stale)
   float gids, cell_min_mv;
+  bool demist = false;                                     // rear window demister on
 };
 
 struct Est {
   // results
-  float drive_kw = NAN, climate_kw = NAN, other_kw = NAN, aux_kw = NAN, batt_kw = NAN;
-  float speed = NAN, wh_km = NAN, wh_gid = PRIOR_WH, style = 1, km = NAN;
+  float drive_kw = NAN, climate_kw = NAN /* all heating */, other_kw = NAN, aux_kw = NAN, batt_kw = NAN;
+  float speed = NAN, wh_km = NAN, wh_gid = PRIOR_WH, style = STYLE_START, km = NAN;
+  float pace = NAN, km_pace = NAN;           // speed of the last few seconds (the last km when standing), km left at it
   bool weak = false;
   // state
   float d_ = 0, dv_ = 0, t_ = 0;             // recent distance (km), distance x speed, hours
   float e_act_ = 0, e_mod_ = 0;              // Wh, driving: real and formula
   float wh_ = 0, dg_ = 0, g_last_ = NAN;     // Wh taken and gids lost in this drive
-  float km_slow_ = NAN;
+  float km_slow_ = NAN, pace_ = NAN;
   int weak_s_ = 0;
 
   void reset() { *this = Est(); }
-  float safe_km() const { return km * LOW_SIDE; }   // the big figure on the screen: cautious
 
-  static float road(float v) { return ROAD_F + ROAD_K * v * v; }
+  static float road(float v) { return ROAD_F + ROAD_K * v * v + ROAD_R / fmaxf(v, 10); }
+
+  // Wh per km at another speed, flat road, with as many stops as over the last km
+  float wh_at(float v, bool heater = true) const {
+    const float moving = d_ > 0.2f && t_ > 0 && speed > 1 ? fminf(1, d_ / t_ / speed) : 1;
+    const float other = std::isnan(other_kw) ? OTHER_KW : other_kw, aux = heater && !std::isnan(aux_kw) ? aux_kw : other;
+    return style * road(v) + aux * 1000 / fmaxf(15.0f, v * moving);
+  }
+  float km_at(float v, bool heater = true) const { return km * wh_km / wh_at(v, heater); }   // NaN until km is known
 
   // once a second (dt in seconds)
   void step(const In &in, float dt) {
     if (!(dt > 0) || dt > 5) dt = 1;
     climate_kw = std::isnan(in.climate_kw) ? NAN : in.climate_kw * CLIMATE_X;
     other_kw = std::isnan(in.other_kw) ? OTHER_KW : in.other_kw;
+    if (in.demist) {                         // move its share from the other loads to the heating
+      const float d = std::isnan(in.other_kw) ? DEMIST_KW : fminf(DEMIST_KW * 1.5f, fmaxf(0, in.other_kw - OTHER_KW));
+      if (std::isnan(in.other_kw)) other_kw += d;
+      climate_kw = (std::isnan(climate_kw) ? 0 : climate_kw) + d;
+      other_kw -= d;
+    }
     aux_kw = (std::isnan(climate_kw) ? 0 : climate_kw) + other_kw;
     if (!std::isnan(in.batt_kw)) batt_kw = in.batt_kw;
     else if (!std::isnan(in.motor_kw)) batt_kw = (in.motor_kw >= 0 ? in.motor_kw / 0.9f : in.motor_kw * 0.9f) + aux_kw;
@@ -96,19 +111,22 @@ struct Est {
       }
       g_last_ = in.gids;
     }
-    style = (e_act_ + STYLE_PRIOR_KM * road(50)) / (e_mod_ + STYLE_PRIOR_KM * road(50));
+    style = (e_act_ + STYLE_START * STYLE_PRIOR_KM * road(50)) / (e_mod_ + STYLE_PRIOR_KM * road(50));
     style = fminf(1.8f, fmaxf(0.6f, style));
     float den = PRIOR_GIDS + dg_;
     wh_gid = den < 5 ? WH_MAX : (PRIOR_GIDS * PRIOR_WH + wh_) / den;
     wh_gid = fminf(WH_MAX, fmaxf(WH_MIN, wh_gid));
 
-    if (d_ < 0.2f || std::isnan(g_last_)) { km = NAN; return; }   // needs a couple of hundred metres
+    pace_ = std::isnan(pace_) ? in.v_kmh : pace_ + (in.v_kmh - pace_) * fminf(1.0f, dt / 4);
+    if (d_ < 0.2f || std::isnan(g_last_)) { km = km_pace = NAN; pace = pace_; return; }   // needs a couple of hundred metres
     speed = dv_ / d_;
     float mean = fmaxf(15.0f, d_ / t_);      // stops included: a heater costs more per km in traffic
     wh_km = style * road(speed) + aux_kw * 1000 / mean;
     float now = fmaxf(0.0f, g_last_ - RESERVE_GIDS) * wh_gid / wh_km;
     km_slow_ = std::isnan(km_slow_) ? now : km_slow_ + (now - km_slow_) * fminf(1.0f, dt / 15);
     km = km_slow_;
+    pace = in.v_kmh > 15 && pace_ > 15 ? pace_ : speed;
+    km_pace = km_at(pace);
   }
 };
 
@@ -147,15 +165,36 @@ struct Trip {
   float avg_speed() const { return any() ? km / hours : NAN; }
 };
 
-// ---------------------------------------------------------------- slope of the road, from GPS height
-// Least squares through a point every 50 m over the last 400 m. GPS height wanders by metres, so this is good to
-// about 1 %: it is shown in whole per cent.
+// ---------------------------------------------------------------- slope of the road
+// The car's own acceleration sensor less the change of speed, over about 5 s: quick, but its zero shifts from drive
+// to drive. GPS height (least squares through a point every 50 m over the last 400 m) is slow and wanders by metres,
+// but has no such shift, so it corrects the sensor's zero over a few minutes. Either one works alone.
 struct Slope {
   static const int N = 9;
   float d[N], a[N];
   int n = 0;
   float dist = 0, next = 0, sum_ = 0;
   int cnt_ = 0;
+  float v_last_ = NAN, fast_ = NAN, slow_ = NAN, zero_ = 0;    // sensor: 5 s average, average over the GPS stretch, correction
+  int learned_ = 0;
+
+  void sensor(float v_kmh, float push_ms2, float dt) {     // after step(), once a second
+    if (std::isnan(v_kmh) || std::isnan(push_ms2)) { v_last_ = v_kmh; fast_ = NAN; return; }
+    if (!std::isnan(v_last_)) {
+      const float s = (push_ms2 - (v_kmh - v_last_) / 3.6f / dt) / 9.81f * 100;
+      fast_ = std::isnan(fast_) ? s : fast_ + (s - fast_) * fminf(1, dt / 5);
+      slow_ = std::isnan(slow_) ? s : slow_ + (s - slow_) * fminf(1, v_kmh / 3.6f * dt / 200);
+      const float g = gps();
+      if (!std::isnan(g) && v_kmh > 20) {
+        learned_ += learned_ < 120;
+        zero_ += (g - slow_ - zero_) * dt / (learned_ < 120 ? 60 : 180);
+      }
+    }
+    v_last_ = v_kmh;
+  }
+  float percent() const {
+    return std::isnan(fast_) ? gps() : fminf(15.0f, fmaxf(-15.0f, fast_ + zero_));
+  }
 
   void step(float v_kmh, float alt_m, float dt) {
     if (std::isnan(v_kmh) || std::isnan(alt_m)) { if (std::isnan(alt_m)) n = 0; return; }
@@ -167,7 +206,7 @@ struct Slope {
     d[n] = dist; a[n++] = sum_ / cnt_;
     sum_ = 0; cnt_ = 0;
   }
-  float percent() const {
+  float gps() const {
     if (n < 5) return NAN;
     float md = 0, ma = 0, sdd = 0, sda = 0;
     for (int i = 0; i < n; i++) { md += d[i] / n; ma += a[i] / n; }
@@ -179,7 +218,7 @@ struct Slope {
 // ---------------------------------------------------------------- speed advice
 // quick  the speed that ends a long trip soonest once charging time counts: going faster saves driving time but
 //        costs energy that has to be charged again at CHARGE_KW. Minutes per km are lowest where
-//        2 K v^3 = charge power + auxiliaries. CHARGE_KW is an assumption: no powerful fast charge is recorded yet.
+//        2 K v^3 = charge power + auxiliaries + R. CHARGE_KW is an assumption: no powerful fast charge is recorded yet.
 // far    the speed that uses the least energy per km with the present heater
 // cap    the speed at which the battery power on this slope would take the weakest cell down to CELL_FLOOR_MV
 // The formula is fitted on drives up to about 90 km/h; above that it is an extrapolation.
@@ -196,16 +235,21 @@ struct CellCap {     // how much power the weakest cell can give, from its volta
   float kw() const { return std::isnan(v0) ? NAN : fminf(80.0f, fmaxf(3.0f, (v0 - CELL_FLOOR_MV) / CELL_MV_PER_KW)); }
 };
 
+// With few gids left, more than about 20 kW kept up for a minute took cell 18 under 3.0 V in 11 of 21 cases
+// (docs/reference/slope-speed.md), whatever a single voltage reading promised.
+static const float LOW_GIDS = 80, LOW_GIDS_KW = 20;
+
 static Advice advise(const Est &e, float slope, float cap_kw) {
   Advice a;
+  if (e.g_last_ < LOW_GIDS) cap_kw = std::isnan(cap_kw) ? LOW_GIDS_KW : fminf(cap_kw, LOW_GIDS_KW);
   const float aux_w = std::isnan(e.aux_kw) ? OTHER_KW * 1000 : e.aux_kw * 1000;
   a.cap_kw = cap_kw;
-  a.quick = fminf(120.0f, cbrtf((CHARGE_KW * 1000 + aux_w) / (2 * ROAD_K * e.style)));
-  a.far = fmaxf(30.0f, cbrtf(aux_w / (2 * ROAD_K * e.style)));
+  a.quick = fminf(120.0f, cbrtf((CHARGE_KW * 1000 + aux_w + ROAD_R * e.style) / (2 * ROAD_K * e.style)));
+  a.far = fmaxf(30.0f, cbrtf((aux_w + ROAD_R * e.style) / (2 * ROAD_K * e.style)));
   a.best = a.quick;
-  // Near the end of the battery the quickest speed is no use: from 20 cautious km left down to 5, move towards thrift.
-  if (e.safe_km() < 20) {
-    const float thrift = fmaxf(50.0f, a.far), f = fmaxf(0.0f, (e.safe_km() - 5) / 15);
+  // Near the end of the battery the quickest speed is no use: from 35 km left down to 9, move towards thrift.
+  if (e.km < 35) {
+    const float thrift = fmaxf(50.0f, a.far), f = fmaxf(0.0f, (e.km - 9) / 26);
     a.best = thrift + (a.quick - thrift) * f;
     a.saving = true;
   }
@@ -217,14 +261,6 @@ static Advice advise(const Est &e, float slope, float cap_kw) {
       a.held = true; a.saving = false; }
   }
   return a;
-}
-
-// km at another steady speed or with the heater off, next to what est.km says now
-static float km_at(const Est &e, float v_kmh, bool heater) {
-  if (std::isnan(e.km) || std::isnan(e.speed)) return NAN;
-  const float mean = fmaxf(15.0f, e.d_ / e.t_), aux = (heater ? e.aux_kw : e.other_kw) * 1000;
-  const float wh = e.style * Est::road(v_kmh) + aux / (v_kmh == e.speed ? mean : v_kmh);
-  return wh > 0 ? e.km * e.wh_km / wh : NAN;
 }
 
 static Est est;

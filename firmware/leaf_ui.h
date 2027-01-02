@@ -2,6 +2,7 @@
 // Plain C++: draws a Model into leaf_gfx::px. leaf_screen.h fills the Model from the car and handles touch;
 // tools/render_screens.sh draws the same screens on a PC.
 //
+// Every speed on the screens is the one the dashboard would show (Model::dash); the sums use the real speed.
 // Read while driving: one big figure per screen, few words, nothing smaller than 17 px.
 #pragma once
 #include <cstdio>
@@ -16,8 +17,8 @@ static const Rgb WHITE = {244, 247, 250}, GREY = {150, 163, 175}, DIM = {44, 56,
                  ICE = {155, 216, 255}, GREEN = {74, 222, 128}, WARM = {255, 176, 102}, FIRE = {255, 120, 84},
                  AMBER = {251, 191, 36}, RED = {248, 113, 113}, CARD = {12, 19, 27}, EDGE = {30, 47, 63};
 
-enum Page : uint8_t { POWER, RANGE, PACE, TRIP, BATTERY, LOGGER, N_PAGES };   // after LOGGER comes the film
-static const char *const TITLES[] = {"Power", "Range", "Pace", "Trip", "Battery", "Logger"};
+enum Page : uint8_t { POWER, RANGE, SPEED, PACE, TRIP, BATTERY, LOGGER, N_PAGES };   // after LOGGER comes the film
+static const char *const TITLES[] = {"Power", "Range", "Speed", "Pace", "Trip", "Battery", "Logger"};
 
 struct Line { char text[40]; uint8_t state; };   // 0 grey, 1 good, 2 warning, 3 bad
 
@@ -27,6 +28,8 @@ struct Model {
   const leaf_range::Trip *trip = nullptr;
   leaf_range::Advice advice;
   float v_kmh = NAN, slope = NAN;
+  float v_dash = NAN, dash_x = 1.12f;            // speed on the dashboard, and how much higher that is than the real one
+  float dash(float v) const { return v * dash_x; }
   float heater_kw = NAN, ac_kw = NAN;            // separate figures, if the car gives them
   float soc = NAN, gids = NAN, cap_ah = NAN, batt_v = NAN, cell_mv = NAN;
   int cell_no = 0;
@@ -113,12 +116,12 @@ static void page_power(const Model &m) {
     text(art::MID, (int) GX, (int) GY + 80, s, GREY, CENTER);
   }
 
-  // heater and air con
+  // all heating together, or the air con
   card(208, 36, 106, 88);
   float heat = std::isnan(e.climate_kw) ? NAN : glide.heat;
   bool ac = !std::isnan(m.ac_kw) && !std::isnan(m.heater_kw) && m.ac_kw > .1f && m.ac_kw > m.heater_kw;
   Rgb hc = std::isnan(heat) || heat < .1f ? GREY : ac ? ICE : heat > 2.5f ? FIRE : WARM;
-  text(art::TXT, 218, 56, ac ? "Air con" : "Heater", hc);
+  text(art::TXT, 218, 56, ac ? "Air con" : "Heat", hc);
   text(art::TXT, 304, 56, "kW", GREY, RIGHT);
   text(art::BIG, 218, 96, kw(b, sizeof(b), heat), WHITE);
   snprintf(s, sizeof(s), "avg %s", kw(b, sizeof(b), m.trip->avg_heat_kw()));
@@ -126,10 +129,12 @@ static void page_power(const Model &m) {
 
   // distance left
   card(208, 130, 106, 78);
-  text(art::TXT, 218, 150, "Range", BLUE);
+  if (std::isnan(e.km)) snprintf(s, sizeof(s), "Range");
+  else snprintf(s, sizeof(s), "At %.0f", m.dash(e.pace));
+  text(art::TXT, 218, 150, s, BLUE);
   text(art::TXT, 304, 150, "km", GREY, RIGHT);
-  text(art::BIG, 218, 189, num(b, sizeof(b), e.safe_km(), 0), e.weak ? AMBER : WHITE);
-  if (!std::isnan(e.km)) bar(218, 196, 86, 5, e.safe_km() / 80, {20, 92, 190}, ICE, {25, 38, 50});
+  text(art::BIG, 218, 189, num(b, sizeof(b), e.km_pace, 0), e.weak ? AMBER : WHITE);
+  if (!std::isnan(e.km)) bar(218, 196, 86, 5, e.km_pace / 120, {20, 92, 190}, ICE, {25, 38, 50});
 }
 
 // ---------------------------------------------------------------- 2: distance left, and what would change it
@@ -137,25 +142,24 @@ static void page_range(const Model &m) {
   const leaf_range::Est &e = *m.est;
   char b[32], s[64];
   bool ok = !std::isnan(e.km);
-  int x = text(art::HUGE, 12, 102, num(b, sizeof(b), e.safe_km(), 0), e.weak ? AMBER : WHITE);
+  int x = text(art::HUGE, 12, 102, num(b, sizeof(b), e.km_pace, 0), e.weak ? AMBER : WHITE);
   text(art::MID, x + 6, 102, "km", ICE);
   if (!ok) { text(art::MID, 16, 150, "Drive a little and it appears", GREY); return; }
-  snprintf(s, sizeof(s), "At %.0f km/h", roundf(e.speed));
+  snprintf(s, sizeof(s), "At %.0f km/h", m.dash(e.pace));
   text(art::MID, 308, 60, s, WHITE, RIGHT);
-  snprintf(s, sizeof(s), "heater %s kW", num(b, sizeof(b), e.climate_kw, 1));
+  snprintf(s, sizeof(s), "heating %s kW", num(b, sizeof(b), e.climate_kw, 1));
   text(art::TXT, 308, 82, s, GREY, RIGHT);
-  snprintf(s, sizeof(s), "likely %.0f km", e.km);
-  text(art::TXT, 308, 103, s, GREEN, RIGHT);
+  snprintf(s, sizeof(s), "%.1f kWh/100", e.wh_at(e.pace) / 10);
+  text(art::TXT, 308, 103, s, GREY, RIGHT);
 
   card(8, 114, 304, 104);
-  float slow = fmaxf(40, roundf((e.speed - 20) / 10) * 10), fast = fminf(120, roundf((e.speed + 20) / 10) * 10);
+  const float at = m.dash(e.pace), slow = fmaxf(40, roundf((at - 20) / 10) * 10), fast = fminf(130, roundf((at + 20) / 10) * 10);
   struct { char name[24]; float km; Rgb c; } row[3];
-  snprintf(row[0].name, 24, "At %.0f", slow); row[0].km = leaf_range::km_at(e, slow, true); row[0].c = GREEN;
-  snprintf(row[1].name, 24, "At %.0f", fast); row[1].km = leaf_range::km_at(e, fast, true); row[1].c = FIRE;
-  snprintf(row[2].name, 24, "No heat"); row[2].km = leaf_range::km_at(e, e.speed, false); row[2].c = WARM;
-  const float now = e.safe_km();
+  snprintf(row[0].name, 24, "At %.0f", slow); row[0].km = e.km_at(slow / m.dash_x); row[0].c = GREEN;
+  snprintf(row[1].name, 24, "At %.0f", fast); row[1].km = e.km_at(fast / m.dash_x); row[1].c = FIRE;
+  snprintf(row[2].name, 24, "No heat"); row[2].km = e.km_at(e.pace, false); row[2].c = WARM;
+  const float now = e.km_pace;
   float most = now;
-  for (auto &r : row) r.km *= leaf_range::LOW_SIDE;   // cautious, like the big figure
   for (auto &r : row) most = fmaxf(most, r.km);
   for (int i = 0; i < 3; i++) {
     int y = 142 + i * 31;
@@ -167,12 +171,61 @@ static void page_range(const Model &m) {
   }
 }
 
-// ---------------------------------------------------------------- 3: speed advice for this slope
+// ---------------------------------------------------------------- 3: energy use against speed, and the distance left
+static void page_speed(const Model &m) {
+  const leaf_range::Est &e = *m.est;
+  char b[32], s[64];
+  const float v = m.dash(e.pace);
+  const bool ok = !std::isnan(e.km), here = !std::isnan(v) && v >= 30;
+  if (ok) snprintf(s, sizeof(s), "Left at %.0f km/h", v); else snprintf(s, sizeof(s), "Distance left");
+  text(art::TXT, 16, 48, s, GREY);
+  int x = text(art::HUGE, 12, 117, num(b, sizeof(b), e.km_pace, 0), e.weak ? AMBER : WHITE);
+  text(art::MID, x + 6, 117, "km", ICE);
+  card(202, 36, 110, 80);
+  text(art::BIG, 257, 75, num(b, sizeof(b), ok ? e.wh_at(e.pace) / 10 : NAN, 1), WHITE, CENTER);
+  text(art::TXT, 257, 93, "kWh for", GREY, CENTER);
+  text(art::TXT, 257, 109, "100 km", GREY, CENTER);
+
+  // the curve: kWh per 100 km, 30 to 130 km/h on the dashboard
+  const float X0 = 34, X1 = 308, Y0 = 194, Y1 = 130, V0 = 30, V1 = 130, KNOWN = 100;   // few recordings above KNOWN
+  auto use = [&](float d) { return e.wh_at(d / m.dash_x) / 10; };
+  float lo = 1e9f, hi = 0;
+  for (float d = V0; d <= V1; d += 5) { lo = fminf(lo, use(d)); hi = fmaxf(hi, use(d)); }
+  lo = floorf(lo / 5) * 5; hi = ceilf(hi / 5) * 5;
+  auto px_ = [&](float d) { return X0 + (X1 - X0) * (d - V0) / (V1 - V0); };
+  auto py_ = [&](float u) { return Y0 - (Y0 - Y1) * (u - lo) / (hi - lo); };
+  const float grid = hi - lo > 15 ? 10 : 5;
+  for (float u = lo; u <= hi; u += grid) {
+    panel((int) X0, (int) py_(u), (int) (X1 - X0), 1, 0, EDGE);
+    snprintf(s, sizeof(s), "%.0f", u);
+    text(art::TXT, (int) X0 - 6, (int) py_(u) + 6, s, GREY, RIGHT);
+  }
+  for (int d = 40; d <= 120; d += 20) {
+    snprintf(s, sizeof(s), "%d", d);
+    text(art::TXT, (int) px_(d), 212, s, here && fabsf(v - d) < 10 ? WHITE : GREY, CENTER);
+  }
+  for (int i = (int) X0; i <= (int) X1; i++) {              // light under the curve
+    const float d = V0 + (i - X0) * (V1 - V0) / (X1 - X0), y = py_(use(d));
+    const Rgb c = mix(BLUE, FIRE, fminf(1, fmaxf(0, (d - 70) / 60)));
+    for (int j = (int) y + 1; j < (int) Y0; j++) dot(i, j, c, (int) (70 * (1 - (j - y) / (Y0 - y + 1))));
+  }
+  for (float d = V0; d <= V1; d += .25f) {
+    if (d > KNOWN && ((int) ((d - KNOWN) / 2.5f) & 1)) continue;   // dashed: worked out, not measured
+    disc(px_(d), py_(use(d)), 1.7f, mix(BLUE, FIRE, fminf(1, fmaxf(0, (d - 70) / 60))));
+  }
+  if (here) {                                               // you are here
+    const float d = fminf(V1, v), cx = px_(d), cy = py_(use(d));
+    panel((int) cx, (int) cy, 1, (int) (Y0 - cy), 0, WHITE, 150);
+    glow(cx, cy, 15, ICE, 150); disc(cx, cy, 5, WHITE);
+  }
+}
+
+// ---------------------------------------------------------------- 4: speed advice for this slope
 static void page_pace(const Model &m) {
   const leaf_range::Advice &a = m.advice;
   char b[32], s[64];
   bool ok = m.car_on && !std::isnan(a.best);
-  float best = roundf(a.best / 5) * 5;
+  float best = roundf(m.dash(a.best) / 5) * 5;
   text(art::TXT, 16, 50, a.saving ? "To get further, km/h" : "Best speed, km/h", GREY);
   text(art::HUGE, 12, 118, num(b, sizeof(b), ok ? best : NAN, 0), a.held || a.saving ? AMBER : WHITE);
 
@@ -186,15 +239,15 @@ static void page_pace(const Model &m) {
   else snprintf(s, sizeof(s), fabsf(g) < 1 ? "flat" : "%+.0f %%", g);
   text(art::MID, 265, 112, s, WHITE, CENTER);
 
-  // 30 to 120 km/h
-  auto at = [](float v) { return 20 + 280 * fminf(1, fmaxf(0, (v - 30) / 90)); };
+  // 30 to 130 km/h on the dashboard
+  auto at = [&](float v) { return 20 + 280 * fminf(1, fmaxf(0, (m.dash(v) - 30) / 100)); };
   const int y = 152;
   panel(20, y - 5, 280, 10, 5, {25, 38, 50});
   if (ok) {
-    float lim = fminf(120, std::isnan(a.cap) ? 120 : a.cap);
+    float lim = std::isnan(a.cap) ? 120 : a.cap;
     for (int i = (int) at(a.far); i <= (int) at(a.best); i++)
       for (int j = -5; j < 5; j++) dot(i, y + j, mix(GREEN, BLUE, (i - at(a.far)) / (at(a.best) - at(a.far) + 1)), 230);
-    if (lim < 119) panel((int) at(lim), y - 5, 300 - (int) at(lim), 10, 5, {120, 44, 40});
+    if (m.dash(lim) < 129) panel((int) at(lim), y - 5, 300 - (int) at(lim), 10, 5, {120, 44, 40});
     disc(at(a.best), y, 8, a.held ? AMBER : ICE);
   }
   if (!std::isnan(m.v_kmh) && m.car_on) {            // you are here
@@ -202,25 +255,25 @@ static void page_pace(const Model &m) {
     triangle(c - 8, y - 20, c + 8, y - 20, c, y - 8, WHITE);
   }
   if (ok) {
-    snprintf(s, sizeof(s), "furthest %.0f", roundf(a.far / 5) * 5);
+    snprintf(s, sizeof(s), "furthest %.0f", roundf(m.dash(a.far) / 5) * 5);
     text(art::TXT, 20, y + 27, s, GREEN);
-    snprintf(s, sizeof(s), "quickest %.0f", roundf(a.quick / 5) * 5);
+    snprintf(s, sizeof(s), "quickest %.0f", roundf(m.dash(a.quick) / 5) * 5);
     text(art::TXT, 300, y + 27, s, ICE, RIGHT);
     if (a.held) snprintf(s, sizeof(s), "Ease off: weak cell, keep under %.0f kW", a.cap_kw);
-    else if (a.saving) snprintf(s, sizeof(s), "Only %.0f km left: slower goes further", m.est->safe_km());
+    else if (a.saving) snprintf(s, sizeof(s), "Only %.0f km left: slower goes further", m.est->km_pace);
     else snprintf(s, sizeof(s), "Quickest trip with %.0f kW charging", leaf_range::CHARGE_KW);
     text(art::TXT, 160, y + 52, s, a.held || a.saving ? AMBER : GREY, CENTER);
   }
 }
 
-// ---------------------------------------------------------------- 4: this trip
+// ---------------------------------------------------------------- 5: this trip
 static void page_trip(const Model &m) {
   const leaf_range::Trip &t = *m.trip;
   char b[32], s[64];
   card(8, 36, 148, 66); card(164, 36, 148, 66);
   int x = text(art::BIG, 18, 78, num(b, sizeof(b), t.km, t.km < 99.95f ? 1 : 0), WHITE);
   text(art::TXT, x + 4, 78, "km", GREY);
-  snprintf(s, sizeof(s), "avg %s km/h", num(b, sizeof(b), t.avg_speed(), 0));
+  snprintf(s, sizeof(s), "avg %s km/h", num(b, sizeof(b), m.dash(t.avg_speed()), 0));
   text(art::TXT, 18, 96, s, GREY);
   float w = t.avg_wh_km();
   text(art::BIG, 174, 78, num(b, sizeof(b), w, 0), std::isnan(w) ? WHITE : w < 150 ? GREEN : w < 190 ? WHITE : WARM);
@@ -258,7 +311,7 @@ static void page_trip(const Model &m) {
   }
 }
 
-// ---------------------------------------------------------------- 5: the battery and its weakest cell
+// ---------------------------------------------------------------- 6: the battery and its weakest cell
 static void page_battery(const Model &m) {
   char b[32], s[64];
   float v = m.cell_mv / 1000;
@@ -285,7 +338,7 @@ static void page_battery(const Model &m) {
   }
 }
 
-// ---------------------------------------------------------------- 6: the logger itself
+// ---------------------------------------------------------------- 7: the logger itself
 static void page_logger(const Model &m) {
   static const Rgb C[4] = {GREY, GREEN, AMBER, RED};
   for (int i = 0; i < 6; i++) {
@@ -298,6 +351,32 @@ static void page_logger(const Model &m) {
   text(art::TXT, 160, 213, m.version, GREY, CENTER);
 }
 
+// ---------------------------------------------------------------- touch
+// Fed with the finger's place every 20 ms or so. A swipe counts as soon as the finger has gone far enough sideways.
+struct Gesture {
+  enum Act : uint8_t { NONE, TAP, HOLD, LEFT, RIGHT };
+  static const int SWIPE_PX = 45, STILL_PX = 20;
+  static const uint32_t HOLD_MS = 700;
+  bool down = false, used = false, moved = false;
+  int x0 = 0, y0 = 0, dx = 0;
+  uint32_t since = 0;
+  Act step(bool touching, int x, int y, uint32_t now) {
+    if (!touching) {
+      const bool tap = down && !used;
+      down = false;
+      return !tap ? NONE : abs(dx) > SWIPE_PX * 2 / 3 ? (dx < 0 ? LEFT : RIGHT) : TAP;   // a short flick counts too
+    }
+    if (!down) { down = true; used = moved = false; x0 = x; y0 = y; dx = 0; since = now; return NONE; }
+    if (used) return NONE;
+    const int dy = y - y0;
+    dx = abs(x - x0) > abs(dy) ? x - x0 : 0;
+    if (abs(x - x0) > STILL_PX || abs(dy) > STILL_PX) moved = true;
+    if (abs(dx) >= SWIPE_PX) { used = true; return dx < 0 ? LEFT : RIGHT; }
+    if (!moved && now - since > HOLD_MS) { used = true; return HOLD; }
+    return NONE;
+  }
+};
+
 static void draw(const Model &m, Page p) {
   // dt is about 0.1 s: most of the way to the new value in half a second
   const leaf_range::Est &e = *m.est;
@@ -309,6 +388,7 @@ static void draw(const Model &m, Page p) {
   switch (p) {
     case POWER: page_power(m); break;
     case RANGE: page_range(m); break;
+    case SPEED: page_speed(m); break;
     case PACE: page_pace(m); break;
     case TRIP: page_trip(m); break;
     case BATTERY: page_battery(m); break;
