@@ -11,7 +11,8 @@ be compared with the dash. The sums use the real speed (`0x284`). Distances are 
 
 | Page | Shows |
 |---|---|
-| Range | The main page: km left carrying on like this, km left at a gentle steady speed (60 on the dash, or 50 or 40 when already slower) without heating, kWh used this trip, kWh per 100 km, and the curve of km left at each steady speed (dashboard km/h) with the present charge and heating, both speeds marked; dashed above 100, where there are few recordings |
+| Range | The main page: km left carrying on like this, km left at a gentle steady speed (60 on the dash, or 50 or 40 when already slower) without heating, kWh used this trip and kWh left, kWh per 100 km |
+| Speed | Graph of km left at each steady speed (dashboard km/h) with the present charge and heating; white dot = now, green = gently; dashed above 100, where there are few recordings |
 | Power | kW for driving now and on average (green = charging back), all heating together (cabin heater, rear window demister) now and on average, km left |
 | Heat | Average heating, share of the time on, times it came on, km gained without it, a bar for each half minute; how hard this drive is against the earlier ones |
 | Pace | Best speed for this slope, with the furthest-going and quickest speeds |
