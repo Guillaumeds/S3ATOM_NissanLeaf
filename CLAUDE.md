@@ -22,3 +22,4 @@
   `docs/reference/address-audit.md`.
 - What's wrong where: `data/leaf/` (control units + CAN IDs, broadcast frames, fault codes) and `python3 tools/leafdiag.py LOG.BIN`; open-source Leaf code in `third_party/`; `tools/fetch_leaf_sources.sh` adds ~660 local-only fault titles.
 - What the logger asks the car and how often: `firmware/leaf_poll.h`, explained in `docs/reference/leaf-diag-polling.md`. After changing the poller run `tools/test_poll.sh`.
+- Screen, touch, start-up film, and how sure the range and speed figures are: `docs/screen.md`. Preview pages on a PC with `tools/render_screens.sh` before pushing.

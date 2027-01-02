@@ -27,13 +27,13 @@ jobs:
           path: |
             ~/.platformio
             firmware/.esphome
-          key: esphome-${{ env.ESPHOME_VERSION }}-${{ hashFiles('firmware/*.yaml', 'firmware/*.h') }}
+          key: esphome-${{ env.ESPHOME_VERSION }}-${{ hashFiles('firmware/*.yaml', 'firmware/*.h', 'firmware/components/**') }}
           restore-keys: esphome-${{ env.ESPHOME_VERSION }}-
       # A push that doesn't touch the firmware republishes the firmware already live (same version), so the
       # logger doesn't install a new build and restart for a docs or install-page change.
       - name: Reuse the published firmware if its sources are unchanged
         run: |
-          SRC=$(cat firmware/*.yaml $(ls firmware/*.h 2>/dev/null) tools/make_manifest.py | sha256sum | cut -c1-16)
+          SRC=$(cat $(git ls-files firmware) tools/make_manifest.py | sha256sum | cut -c1-16)
           SRC="$SRC-$ESPHOME_VERSION"
           echo "SRC_HASH=$SRC" >> "$GITHUB_ENV"
           mkdir -p dist/firmware
