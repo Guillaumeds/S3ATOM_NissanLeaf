@@ -1,7 +1,8 @@
 # The logger's screen
 
 At power-on the Serendipity film plays (8 s), then the pages. **Tap** or **swipe left**: next page. **Swipe right**:
-the page before. **Hold**: the pages change by themselves every 5 s, until the next tap or swipe. The whole film plays
+the page before. **RES/+** and **SET/-** on the steering wheel do the same as the swipes
+while cruise control is off (listening only, `0x239`). **Hold**: the pages change by themselves every 5 s, until the next tap or swipe. The whole film plays
 between the last page and the first, in either direction; a tap or swipe skips it.
 
 **Speeds are the ones the dashboard shows** (`0x355` bytes 2-3, 1.12 x the real speed: 80 shown is 71 real), so they can
@@ -9,8 +10,8 @@ be compared with the dash. The sums use the real speed (`0x284`). Distances are 
 
 | Page | Shows |
 |---|---|
-| Power | kW for driving now and on average (green = charging back), heater kW now and on average, distance left |
-| Range | Cautious distance left at this speed and heater, the likely one, and what slower, faster or no heater would give |
+| Power | kW for driving now and on average (green = charging back), all heating together (cabin heater, rear window demister) now and on average, distance left |
+| Range | Likely distance left at this speed and heater, the cautious one (if the weak cell gives in early), and what slower, faster or no heater would give |
 | Speed | Distance left at the speed of the last few seconds, and a curve of kWh per 100 km against speed on a flat road with the present heater; dashed above 100, where there are few recordings |
 | Pace | Best speed for this slope, with the furthest-going and quickest speeds |
 | Trip | km, Wh per km, where the energy went, energy won back, use of each kilometre |
@@ -22,10 +23,14 @@ be compared with the dash. The sums use the real speed (`0x284`). Distances are 
 Code: `firmware/leaf_range.h` (plain C++). Checked on the drives of 12-31 December 2026.
 
 - **Power** is measured: battery power (every second) less heater (`0x510` x 1.2) and the other loads.
+- **Heating** is the climate figure plus the demister's share of the 12 V loads (about 0.35 kW, from 3 half-minutes of
+  recordings). Seat warmers: no signal known, still counted as "other" until a parked test shows them.
 - **Distance left** is an estimate. On 12 drives of 10 km and more it was right on average, typically 24 % off, and 8
   in 10 checks fell between 0.70 and 1.87 x what the drive really gave. On 31 December it was 2.7 x too high early
-  in the drive: the weak cell only shows under load. The big figure is therefore cautious,
-  0.55 x the estimate; the estimate itself is shown as "likely". Early on 31 December even the cautious one was too high.
+  in the drive: the weak cell only shows under load. The small "weak cell" figure on the Range page is
+  0.55 x the estimate. It was the big figure for an hour on 2 January 2027, which misled: 27 km at 69 % on the dash, when
+  about 50 is likely (136 to 15 gids lasted 37 km on 12 December). The dash said 80: it counts 80 Wh per gid, this car
+  has given about 50 on longer drives.
 - **Energy per km** ahead was typically 16 % off. Above 90 km/h it is an extrapolation.
 - **The curve** is the steady-speed fit of `docs/reference/slope-speed.md` times how this drive has compared with it over
   the last 8 km or so, plus the heater and other loads (with as many stops as over the last km). It is for a flat road.

@@ -2,6 +2,7 @@
 //
 // Touch:  tap or swipe left   next page, and stay there
 //         swipe right         the page before
+//         RES/+ and SET/- on the steering wheel do the same as swiping, while cruise control is off
 //         hold                let the pages change by themselves every 5 s (remembered after a restart)
 // The film sits between the last page and the first, in both directions; a tap or swipe skips it.
 //
@@ -246,6 +247,13 @@ static void tick() {
   if (!ready_) return;
   uint32_t now = esphome::millis();
   touch_(now);
+  if (leaf_can::wheel != 0) {
+    const bool on = leaf_can::wheel > 0;
+    leaf_can::wheel = 0;
+    leaf_status::wheel++;
+    by_hand_();
+    if (on) next_(); else before_();
+  }
   if (film_on_) { film_tick_(now); return; }
   if (hint_until_ != 0 && (int32_t) (now - hint_until_) > 0) { hint_until_ = 0; model.hint[0] = 0; draw_ms_ = 0; }
   if (model.cycle && slide_ == 0 && now - page_ms_ > CYCLE_MS) next_();
@@ -288,7 +296,7 @@ static void second() {
   const bool cell_ok = leaf_log::cell_min_ms != 0 && now - leaf_log::cell_min_ms < 40000;
 
   In in{leaf_can::speed_kmh, leaf_log::batt_fresh() ? (float) leaf_log::batt_kw : NAN, leaf_can::motor_kw,
-        leaf_can::climate_kw, leaf_can::other_kw, leaf_can::gids, cell_ok ? (float) leaf_log::cell_min_mv : NAN};
+        leaf_can::climate_kw, leaf_can::other_kw, leaf_can::gids, cell_ok ? (float) leaf_log::cell_min_mv : NAN, leaf_can::demist};
   if (on) {
     est.step(in, 1);
     if (!charging) trip.step(est, in.v_kmh, 1);

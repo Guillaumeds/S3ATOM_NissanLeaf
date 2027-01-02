@@ -2,6 +2,8 @@
 // tools/test_range.sh can run the same code over recorded drives.
 //
 // Power, at the battery:
+//   heating     = heater + air con + rear window demister (12 V; its share is what the other loads take above their
+//                 normal level while it's on, about 0.35 kW). The seat warmers have no known signal yet.
 //   auxiliaries = heater + air con (0x510 figure x 1.2, what the battery really supplies) + lights, fans, 12 V etc.
 //                 (0x510 energy counter; 0.35 kW if missing)
 //   driving     = whole-car battery power - auxiliaries (negative = regenerating)
@@ -19,7 +21,7 @@
 
 namespace leaf_range {
 
-static const float CLIMATE_X = 1.2f, OTHER_KW = 0.35f;
+static const float CLIMATE_X = 1.2f, OTHER_KW = 0.35f, DEMIST_KW = 0.35f;
 static const float ROAD_F = 80.4f, ROAD_K = 0.0105f, ROAD_R = 150;   // Wh/km; K per (km/h)^2; R in W
 static const float PRIOR_WH = 50, PRIOR_GIDS = 15;         // Wh per gid before this drive has shown its own
 static const float WH_MIN = 20, WH_MAX = 80;
@@ -32,11 +34,12 @@ static const float LOW_SIDE = 0.55f;   // 9 in 10 checks on recorded drives ende
 struct In {
   float v_kmh, batt_kw, motor_kw, climate_kw, other_kw;    // NaN = unknown (batt_kw: NaN when stale)
   float gids, cell_min_mv;
+  bool demist = false;                                     // rear window demister on
 };
 
 struct Est {
   // results
-  float drive_kw = NAN, climate_kw = NAN, other_kw = NAN, aux_kw = NAN, batt_kw = NAN;
+  float drive_kw = NAN, climate_kw = NAN /* all heating */, other_kw = NAN, aux_kw = NAN, batt_kw = NAN;
   float speed = NAN, wh_km = NAN, wh_gid = PRIOR_WH, style = STYLE_START, km = NAN;
   float pace = NAN, km_pace = NAN;           // speed of the last few seconds (the last km when standing), km left at it
   bool weak = false;
@@ -48,7 +51,7 @@ struct Est {
   int weak_s_ = 0;
 
   void reset() { *this = Est(); }
-  float safe_km() const { return km_pace * LOW_SIDE; }   // the big figure on the screen: cautious
+  float low_km() const { return km_pace * LOW_SIDE; }   // if the weak cell gives in early
 
   static float road(float v) { return ROAD_F + ROAD_K * v * v + ROAD_R / fmaxf(v, 10); }
 
@@ -65,6 +68,12 @@ struct Est {
     if (!(dt > 0) || dt > 5) dt = 1;
     climate_kw = std::isnan(in.climate_kw) ? NAN : in.climate_kw * CLIMATE_X;
     other_kw = std::isnan(in.other_kw) ? OTHER_KW : in.other_kw;
+    if (in.demist) {                         // move its share from the other loads to the heating
+      const float d = std::isnan(in.other_kw) ? DEMIST_KW : fminf(DEMIST_KW * 1.5f, fmaxf(0, in.other_kw - OTHER_KW));
+      if (std::isnan(in.other_kw)) other_kw += d;
+      climate_kw = (std::isnan(climate_kw) ? 0 : climate_kw) + d;
+      other_kw -= d;
+    }
     aux_kw = (std::isnan(climate_kw) ? 0 : climate_kw) + other_kw;
     if (!std::isnan(in.batt_kw)) batt_kw = in.batt_kw;
     else if (!std::isnan(in.motor_kw)) batt_kw = (in.motor_kw >= 0 ? in.motor_kw / 0.9f : in.motor_kw * 0.9f) + aux_kw;

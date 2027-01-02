@@ -10,6 +10,9 @@
 //                  car's own estimate. The battery supplies about 1.2 x that.
 //   0x284 (20 ms)  speed: bytes 4-5 / 100 km/h (0.7 % under GPS)
 //   0x355          bytes 2-3 / 100 km/h: the speed the dash shows, 1.12 x real (80 shown = 71 real); 65535 = no value
+//   0x239 (20 ms)  byte 3, cruise buttons on the steering wheel: 0x20 none, 0x10 RES/+, 0x08 SET/-, 0x01 cruise on/off,
+//                  0x00 no value. 0x551 byte 5 high half: 0 = cruise off. With cruise off the first two change the page.
+//   0x625 byte 0 bit 0: rear window demister on
 //   0x5BC          gids (energy left): top 10 bits of bytes 0-1, only when byte 5 bit 4 = 0; 1023 = no value
 //   0x510 byte 2   high half: energy counter of the other 12 V loads, 0.02 Wh a count, wraps at 15. 0.34 kW on
 //                  average both standing and driving, as battery power minus heater says when standing (0.37 kW).
@@ -28,6 +31,10 @@ static uint32_t ids_seen = 0;
 static float motor_rpm = NAN, motor_kw = NAN, climate_kw = NAN;
 static float speed_kmh = NAN, gids = NAN, other_kw = NAN;
 static float dash_kmh = NAN;   // as shown to the driver
+static int8_t wheel = 0;       // pages to go: +1 RES/+ pressed, -1 SET/- pressed, cruise off; leaf_screen.h clears it
+static uint8_t wheel_last_ = 0, cruise_ = 0xFF;
+static uint32_t wheel_ms_ = 0;
+static bool demist = false;
 static float push_ms2 = NAN;   // 0x292, average of the last second
 static int32_t push_sum_ = 0, push_n_ = 0;
 static int other_last_ = -1;
@@ -59,6 +66,16 @@ static void on_frame(uint32_t id, const uint8_t *x, uint8_t n) {
     if (raw != 4095) { push_sum_ += raw - 2028; push_n_++; }
   }
   if (id == 0x284 && n >= 6) speed_kmh = ((x[4] << 8) | x[5]) / 100.0f;
+  if (id == 0x625 && n >= 1) demist = x[0] & 1;
+  if (id == 0x551 && n >= 6) cruise_ = x[5] >> 4;
+  if (id == 0x239 && n >= 4 && x[3] != 0) {
+    const uint8_t b = x[3];
+    if (wheel_last_ == 0x20 && (b == 0x10 || b == 0x08) && cruise_ == 0 && last_frame_ms - wheel_ms_ > 300) {
+      wheel = b == 0x10 ? 1 : -1;
+      wheel_ms_ = last_frame_ms;
+    }
+    wheel_last_ = b;
+  }
   if (id == 0x355 && n >= 4) {
     int v = (x[2] << 8) | x[3];
     dash_kmh = v == 0xFFFF ? NAN : v / 100.0f;
@@ -85,6 +102,9 @@ static void tick() {
   if (now - last_frame_ms > 5000) {
     motor_rpm = motor_kw = climate_kw = speed_kmh = dash_kmh = other_kw = NAN;
     other_last_ = -1;
+    wheel_last_ = 0;
+    demist = false;
+    cruise_ = 0xFF;
   }
 }
 

@@ -116,12 +116,12 @@ static void page_power(const Model &m) {
     text(art::MID, (int) GX, (int) GY + 80, s, GREY, CENTER);
   }
 
-  // heater and air con
+  // all heating together, or the air con
   card(208, 36, 106, 88);
   float heat = std::isnan(e.climate_kw) ? NAN : glide.heat;
   bool ac = !std::isnan(m.ac_kw) && !std::isnan(m.heater_kw) && m.ac_kw > .1f && m.ac_kw > m.heater_kw;
   Rgb hc = std::isnan(heat) || heat < .1f ? GREY : ac ? ICE : heat > 2.5f ? FIRE : WARM;
-  text(art::TXT, 218, 56, ac ? "Air con" : "Heater", hc);
+  text(art::TXT, 218, 56, ac ? "Air con" : "Heat", hc);
   text(art::TXT, 304, 56, "kW", GREY, RIGHT);
   text(art::BIG, 218, 96, kw(b, sizeof(b), heat), WHITE);
   snprintf(s, sizeof(s), "avg %s", kw(b, sizeof(b), m.trip->avg_heat_kw()));
@@ -133,8 +133,8 @@ static void page_power(const Model &m) {
   else snprintf(s, sizeof(s), "At %.0f", m.dash(e.pace));
   text(art::TXT, 218, 150, s, BLUE);
   text(art::TXT, 304, 150, "km", GREY, RIGHT);
-  text(art::BIG, 218, 189, num(b, sizeof(b), e.safe_km(), 0), e.weak ? AMBER : WHITE);
-  if (!std::isnan(e.km)) bar(218, 196, 86, 5, e.safe_km() / 80, {20, 92, 190}, ICE, {25, 38, 50});
+  text(art::BIG, 218, 189, num(b, sizeof(b), e.km_pace, 0), e.weak ? AMBER : WHITE);
+  if (!std::isnan(e.km)) bar(218, 196, 86, 5, e.km_pace / 120, {20, 92, 190}, ICE, {25, 38, 50});
 }
 
 // ---------------------------------------------------------------- 2: distance left, and what would change it
@@ -142,15 +142,15 @@ static void page_range(const Model &m) {
   const leaf_range::Est &e = *m.est;
   char b[32], s[64];
   bool ok = !std::isnan(e.km);
-  int x = text(art::HUGE, 12, 102, num(b, sizeof(b), e.safe_km(), 0), e.weak ? AMBER : WHITE);
+  int x = text(art::HUGE, 12, 102, num(b, sizeof(b), e.km_pace, 0), e.weak ? AMBER : WHITE);
   text(art::MID, x + 6, 102, "km", ICE);
   if (!ok) { text(art::MID, 16, 150, "Drive a little and it appears", GREY); return; }
   snprintf(s, sizeof(s), "At %.0f km/h", m.dash(e.pace));
   text(art::MID, 308, 60, s, WHITE, RIGHT);
-  snprintf(s, sizeof(s), "heater %s kW", num(b, sizeof(b), e.climate_kw, 1));
+  snprintf(s, sizeof(s), "heating %s kW", num(b, sizeof(b), e.climate_kw, 1));
   text(art::TXT, 308, 82, s, GREY, RIGHT);
-  snprintf(s, sizeof(s), "likely %.0f km", e.km);
-  text(art::TXT, 308, 103, s, GREEN, RIGHT);
+  snprintf(s, sizeof(s), "weak cell: %.0f km", e.low_km());
+  text(art::TXT, 308, 103, s, AMBER, RIGHT);
 
   card(8, 114, 304, 104);
   const float at = m.dash(e.pace), slow = fmaxf(40, roundf((at - 20) / 10) * 10), fast = fminf(130, roundf((at + 20) / 10) * 10);
@@ -158,9 +158,8 @@ static void page_range(const Model &m) {
   snprintf(row[0].name, 24, "At %.0f", slow); row[0].km = e.km_at(slow / m.dash_x); row[0].c = GREEN;
   snprintf(row[1].name, 24, "At %.0f", fast); row[1].km = e.km_at(fast / m.dash_x); row[1].c = FIRE;
   snprintf(row[2].name, 24, "No heat"); row[2].km = e.km_at(e.pace, false); row[2].c = WARM;
-  const float now = e.safe_km();
+  const float now = e.km_pace;
   float most = now;
-  for (auto &r : row) r.km *= leaf_range::LOW_SIDE;   // cautious, like the big figure
   for (auto &r : row) most = fmaxf(most, r.km);
   for (int i = 0; i < 3; i++) {
     int y = 142 + i * 31;
@@ -180,7 +179,7 @@ static void page_speed(const Model &m) {
   const bool ok = !std::isnan(e.km), here = !std::isnan(v) && v >= 30;
   if (ok) snprintf(s, sizeof(s), "Left at %.0f km/h", v); else snprintf(s, sizeof(s), "Distance left");
   text(art::TXT, 16, 48, s, GREY);
-  int x = text(art::HUGE, 12, 117, num(b, sizeof(b), e.safe_km(), 0), e.weak ? AMBER : WHITE);
+  int x = text(art::HUGE, 12, 117, num(b, sizeof(b), e.km_pace, 0), e.weak ? AMBER : WHITE);
   text(art::MID, x + 6, 117, "km", ICE);
   card(202, 36, 110, 80);
   text(art::BIG, 257, 75, num(b, sizeof(b), ok ? e.wh_at(e.pace) / 10 : NAN, 1), WHITE, CENTER);
@@ -261,7 +260,7 @@ static void page_pace(const Model &m) {
     snprintf(s, sizeof(s), "quickest %.0f", roundf(m.dash(a.quick) / 5) * 5);
     text(art::TXT, 300, y + 27, s, ICE, RIGHT);
     if (a.held) snprintf(s, sizeof(s), "Ease off: weak cell, keep under %.0f kW", a.cap_kw);
-    else if (a.saving) snprintf(s, sizeof(s), "Only %.0f km left: slower goes further", m.est->safe_km());
+    else if (a.saving) snprintf(s, sizeof(s), "Only %.0f km left: slower goes further", m.est->km_pace);
     else snprintf(s, sizeof(s), "Quickest trip with %.0f kW charging", leaf_range::CHARGE_KW);
     text(art::TXT, 160, y + 52, s, a.held || a.saving ? AMBER : GREY, CENTER);
   }
