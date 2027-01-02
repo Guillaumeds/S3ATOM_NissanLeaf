@@ -112,7 +112,12 @@ static std::string json(const char *device, const char *fw, float rssi, bool w22
   num_(s, "rpm", leaf_can::motor_rpm, 0);
   num_(s, "kw", leaf_can::motor_kw, 2);
   num_(s, "climate_kw", leaf_can::climate_kw, 2);
-  num_(s, "batt_kw", esphome::millis() - leaf_log::batt_ms < 3000 ? (double) leaf_log::batt_kw : NAN, 2);
+  num_(s, "batt_kw", leaf_log::batt_fresh() ? (double) leaf_log::batt_kw : NAN, 2);
+  auto recent = [](uint32_t t) { return t != 0 && esphome::millis() - t < 40000; };
+  num_(s, "heater_kw", recent(leaf_log::heater_ms) ? (double) leaf_log::heater_kw : NAN, 2);
+  num_(s, "ac_kw", recent(leaf_log::ac_ms) ? (double) leaf_log::ac_kw : NAN, 2);
+  num_(s, "cell_min_mv", recent(leaf_log::cell_min_ms) ? (double) leaf_log::cell_min_mv : NAN, 0);
+  num_(s, "cell_min_no", recent(leaf_log::cell_min_ms) ? (double) leaf_log::cell_min_no : NAN, 0);
   s += "\"ids\":[";
   int n = 0;
   for (int id = 0; id < 2048 && n < 300; id++)

@@ -45,6 +45,7 @@ esphome:
     - leaf_carlog.h
     - leaf_logfmt.h
     - leaf_units.h
+    - leaf_poll.h
     - leaf_log.h
     - leaf_status.h
   on_boot:
@@ -256,7 +257,7 @@ display:
         } else if (hv) {
           it.print(8, 192, id(font_small), id(c_grey), "Heater off: no range used");
         }
-        bool fresh = !std::isnan(leaf_log::batt_kw) && millis() - leaf_log::batt_ms < 3000;
+        bool fresh = !std::isnan(leaf_log::batt_kw) && leaf_log::batt_fresh();
         float mk = leaf_can::motor_kw, sp = leaf_gps::speed_kmh;
         bool parked = (std::isnan(mk) || fabsf(mk) < 0.1f) && (std::isnan(sp) || sp < 2);
         if (fresh && parked)

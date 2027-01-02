@@ -21,3 +21,4 @@
   0x176 speed (not 0x260). `status` reports from firmware 2026.12.18.64 and older have the old wrong values. See
   `docs/reference/address-audit.md`.
 - What's wrong where: `data/leaf/` (control units + CAN IDs, broadcast frames, fault codes) and `python3 tools/leafdiag.py LOG.BIN`; open-source Leaf code in `third_party/`; `tools/fetch_leaf_sources.sh` adds ~660 local-only fault titles.
+- What the logger asks the car and how often: `firmware/leaf_poll.h`, explained in `docs/reference/leaf-diag-polling.md`. After changing the poller run `tools/test_poll.sh`.
