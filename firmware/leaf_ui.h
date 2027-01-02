@@ -13,7 +13,7 @@ using namespace leaf_gfx;
 namespace art = leaf_art;
 
 static const Rgb WHITE = {244, 247, 250}, GREY = {150, 163, 175}, DIM = {44, 56, 68}, BLUE = {42, 168, 255},
-                 ICE = {155, 216, 255}, GREEN = {74, 222, 128}, WARM = {255, 176, 102}, HOT = {255, 120, 84},
+                 ICE = {155, 216, 255}, GREEN = {74, 222, 128}, WARM = {255, 176, 102}, FIRE = {255, 120, 84},
                  AMBER = {251, 191, 36}, RED = {248, 113, 113}, CARD = {12, 19, 27}, EDGE = {30, 47, 63};
 
 enum Page : uint8_t { POWER, RANGE, PACE, TRIP, BATTERY, LOGGER, N_PAGES };   // after LOGGER comes the film
@@ -102,7 +102,7 @@ static void page_power(const Model &m) {
   bool known = !std::isnan(now);
   float shown = known ? glide.drive : 0;
   bool regen = shown < 0 || m.charging;
-  Rgb hi = regen ? GREEN : shown > 30 ? HOT : ICE, lo = regen ? Rgb{20, 120, 80} : Rgb{20, 92, 190};
+  Rgb hi = regen ? GREEN : shown > 30 ? FIRE : ICE, lo = regen ? Rgb{20, 120, 80} : Rgb{20, 92, 190};
   ring(250, ring_at(m.charging ? -shown : shown), lo, hi, {19, 31, 43});
   ring_mark(GX, GY, GR, GW, 250, GREY);
   if (!std::isnan(avg) && !m.charging) ring_mark(GX, GY, GR, GW, ring_at(avg), WHITE);
@@ -117,7 +117,7 @@ static void page_power(const Model &m) {
   card(208, 36, 106, 88);
   float heat = std::isnan(e.climate_kw) ? NAN : glide.heat;
   bool ac = !std::isnan(m.ac_kw) && !std::isnan(m.heater_kw) && m.ac_kw > .1f && m.ac_kw > m.heater_kw;
-  Rgb hc = std::isnan(heat) || heat < .1f ? GREY : ac ? ICE : heat > 2.5f ? HOT : WARM;
+  Rgb hc = std::isnan(heat) || heat < .1f ? GREY : ac ? ICE : heat > 2.5f ? FIRE : WARM;
   text(art::TXT, 218, 56, ac ? "Air con" : "Heater", hc);
   text(art::TXT, 304, 56, "kW", GREY, RIGHT);
   text(art::BIG, 218, 96, kw(b, sizeof(b), heat), WHITE);
@@ -151,7 +151,7 @@ static void page_range(const Model &m) {
   float slow = fmaxf(40, roundf((e.speed - 20) / 10) * 10), fast = fminf(120, roundf((e.speed + 20) / 10) * 10);
   struct { char name[24]; float km; Rgb c; } row[3];
   snprintf(row[0].name, 24, "At %.0f", slow); row[0].km = leaf_range::km_at(e, slow, true); row[0].c = GREEN;
-  snprintf(row[1].name, 24, "At %.0f", fast); row[1].km = leaf_range::km_at(e, fast, true); row[1].c = HOT;
+  snprintf(row[1].name, 24, "At %.0f", fast); row[1].km = leaf_range::km_at(e, fast, true); row[1].c = FIRE;
   snprintf(row[2].name, 24, "No heat"); row[2].km = leaf_range::km_at(e, e.speed, false); row[2].c = WARM;
   float most = e.km;
   for (auto &r : row) most = fmaxf(most, r.km);
@@ -252,7 +252,7 @@ static void page_trip(const Model &m) {
     float v = fminf(1, fmaxf(.04f, t.bars[t.n_bars - 1 - i] / 320));
     int h = (int) (46 * v), bx = 304 - i * 7.5f;
     if (bx < 8) break;
-    for (int j = 0; j < h; j++) for (int k = 0; k < 5; k++) dot(bx + k, 218 - j, mix({20, 92, 190}, v > .62f ? HOT : ICE, (float) j / 40), 255);
+    for (int j = 0; j < h; j++) for (int k = 0; k < 5; k++) dot(bx + k, 218 - j, mix({20, 92, 190}, v > .62f ? FIRE : ICE, (float) j / 40), 255);
   }
 }
 
