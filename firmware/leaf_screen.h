@@ -262,6 +262,7 @@ static void second() {
     est.step(in, 1);
     if (!charging) trip.step(est, in.v_kmh, 1);
     slope.step(in.v_kmh, leaf_gps::has_fix() ? leaf_gps::alt_m : NAN, 1);
+    slope.sensor(in.v_kmh, leaf_can::push_ms2, 1);
     static uint32_t cell_seen = 0;
     if (cell_ok && leaf_log::cell_min_ms != cell_seen) {
       cell_seen = leaf_log::cell_min_ms;

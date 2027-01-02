@@ -147,15 +147,36 @@ struct Trip {
   float avg_speed() const { return any() ? km / hours : NAN; }
 };
 
-// ---------------------------------------------------------------- slope of the road, from GPS height
-// Least squares through a point every 50 m over the last 400 m. GPS height wanders by metres, so this is good to
-// about 1 %: it is shown in whole per cent.
+// ---------------------------------------------------------------- slope of the road
+// The car's own acceleration sensor less the change of speed, over about 5 s: quick, but its zero shifts from drive
+// to drive. GPS height (least squares through a point every 50 m over the last 400 m) is slow and wanders by metres,
+// but has no such shift, so it corrects the sensor's zero over a few minutes. Either one works alone.
 struct Slope {
   static const int N = 9;
   float d[N], a[N];
   int n = 0;
   float dist = 0, next = 0, sum_ = 0;
   int cnt_ = 0;
+  float v_last_ = NAN, fast_ = NAN, slow_ = NAN, zero_ = 0;    // sensor: 5 s average, average over the GPS stretch, correction
+  int learned_ = 0;
+
+  void sensor(float v_kmh, float push_ms2, float dt) {     // after step(), once a second
+    if (std::isnan(v_kmh) || std::isnan(push_ms2)) { v_last_ = v_kmh; fast_ = NAN; return; }
+    if (!std::isnan(v_last_)) {
+      const float s = (push_ms2 - (v_kmh - v_last_) / 3.6f / dt) / 9.81f * 100;
+      fast_ = std::isnan(fast_) ? s : fast_ + (s - fast_) * fminf(1, dt / 5);
+      slow_ = std::isnan(slow_) ? s : slow_ + (s - slow_) * fminf(1, v_kmh / 3.6f * dt / 200);
+      const float g = gps();
+      if (!std::isnan(g) && v_kmh > 20) {
+        learned_ += learned_ < 120;
+        zero_ += (g - slow_ - zero_) * dt / (learned_ < 120 ? 60 : 180);
+      }
+    }
+    v_last_ = v_kmh;
+  }
+  float percent() const {
+    return std::isnan(fast_) ? gps() : fminf(15.0f, fmaxf(-15.0f, fast_ + zero_));
+  }
 
   void step(float v_kmh, float alt_m, float dt) {
     if (std::isnan(v_kmh) || std::isnan(alt_m)) { if (std::isnan(alt_m)) n = 0; return; }
@@ -167,7 +188,7 @@ struct Slope {
     d[n] = dist; a[n++] = sum_ / cnt_;
     sum_ = 0; cnt_ = 0;
   }
-  float percent() const {
+  float gps() const {
     if (n < 5) return NAN;
     float md = 0, ma = 0, sdd = 0, sda = 0;
     for (int i = 0; i < n; i++) { md += d[i] / n; ma += a[i] / n; }
@@ -196,8 +217,13 @@ struct CellCap {     // how much power the weakest cell can give, from its volta
   float kw() const { return std::isnan(v0) ? NAN : fminf(80.0f, fmaxf(3.0f, (v0 - CELL_FLOOR_MV) / CELL_MV_PER_KW)); }
 };
 
+// With few gids left, more than about 20 kW kept up for a minute took cell 18 under 3.0 V in 11 of 21 cases
+// (docs/reference/slope-speed.md), whatever a single voltage reading promised.
+static const float LOW_GIDS = 80, LOW_GIDS_KW = 20;
+
 static Advice advise(const Est &e, float slope, float cap_kw) {
   Advice a;
+  if (e.g_last_ < LOW_GIDS) cap_kw = std::isnan(cap_kw) ? LOW_GIDS_KW : fminf(cap_kw, LOW_GIDS_KW);
   const float aux_w = std::isnan(e.aux_kw) ? OTHER_KW * 1000 : e.aux_kw * 1000;
   a.cap_kw = cap_kw;
   a.quick = fminf(120.0f, cbrtf((CHARGE_KW * 1000 + aux_w) / (2 * ROAD_K * e.style)));
