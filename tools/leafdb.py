@@ -211,7 +211,7 @@ def build_decoders(bc, car):
         i = _int(m['id'])
         sel = next((s for s in m['signals'] if s.get('mux') == 'M'), None)
         for s in m['signals']:
-            if s['name'].startswith('Unknown') or s.get('mux') == 'M' or s.get('wrong'):
+            if s['name'].startswith('Unknown') or s.get('mux') == 'M' or s.get('wrong') or s.get('ours'):
                 continue
             mux = int(s['mux'][1:]) if s.get('mux') else None
 

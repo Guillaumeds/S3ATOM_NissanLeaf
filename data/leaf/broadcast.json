@@ -31,7 +31,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "plausible: 0 when the wheel is still, rises when it turns (also in labelled 2015/2017 recordings)"
     },
     {
      "name": "Unknown_2_3",
@@ -43,7 +44,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "07?"
+     "comment": "07?",
+     "check": "never changes: always 7"
     },
     {
      "name": "SteeringSensorHearbeat",
@@ -55,7 +57,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Heartbeat or CRC, yet to be confirmed Very active (00-ff)"
+     "comment": "Heartbeat or CRC, yet to be confirmed Very active (00-ff)",
+     "check": "plausible: a counter, steps through every value"
     }
    ],
    "comment": "Steering angle sensor signal. Goes to AV unit, Brake, and ABS modules",
@@ -81,7 +84,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Always 0?"
+     "comment": "Always 0?",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_2A_1",
@@ -93,7 +97,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Always 0?"
+     "comment": "Always 0?",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_2A_2",
@@ -105,7 +110,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Always 0?"
+     "comment": "Always 0?",
+     "check": "never changes: always 0"
     }
    ],
    "comment": "???",
@@ -130,7 +136,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "BitmaskABS",
@@ -142,7 +149,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Bit5 = 1 = Traction control off?"
+     "comment": "Bit5 = 1 = Traction control off?",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_130_1",
@@ -153,7 +161,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     }
    ],
    "seen_on_this_car": false,
@@ -177,7 +186,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_174_1",
@@ -188,7 +198,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_174_2",
@@ -199,7 +210,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "ShifterPosition",
@@ -224,7 +236,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "00...0F"
+     "comment": "00...0F",
+     "check": "see MessageCounter_174"
     },
     {
      "name": "Unknown_174_5",
@@ -235,7 +248,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_174_6",
@@ -246,7 +260,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_174_7",
@@ -257,7 +272,22 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
+    },
+    {
+     "name": "MessageCounter_174",
+     "mux": null,
+     "start": 35,
+     "len": 4,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "message counter",
+     "check": "confirmed: always steps by 10 modulo 16",
+     "ours": true
     }
    ],
    "comment": "Relayed from E-Shift on EV-CAN",
@@ -283,7 +313,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "kmh",
-     "comment": "00"
+     "comment": "00",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_176_6",
@@ -295,7 +326,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "00"
+     "comment": "00",
+     "check": "never changes: always 0"
     },
     {
      "name": "CRC_176",
@@ -307,7 +339,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "00...0F"
+     "comment": "00...0F",
+     "check": "plausible: a counter 0-15, not a checksum"
     },
     {
      "name": "TmOutputRevs_abs",
@@ -356,7 +389,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_180_1",
@@ -367,7 +401,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "MotorAmp",
@@ -392,7 +427,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Very similar to 180:B2/3 expect is clipped and decays to zero during regen"
+     "comment": "Very similar to 180:B2/3 expect is clipped and decays to zero during regen",
+     "check": "plausible: a second torque value, follows 0x180 bytes 2-3"
     },
     {
      "name": "ThrottlePosition",
@@ -403,7 +439,8 @@
      "signed": false,
      "scale": 0.5,
      "offset": 0.0,
-     "unit": "%"
+     "unit": "%",
+     "check": "confirmed: accelerator pedal, equals VCM 22 11 32 (correlation 1.000). The full value is 10 bits, see AcceleratorPedal"
     },
     {
      "name": "Unknown_180_5",
@@ -414,7 +451,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see AcceleratorPedal"
     },
     {
      "name": "Unknown_180_6",
@@ -425,7 +463,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_180_7",
@@ -436,7 +475,22 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
+    },
+    {
+     "name": "AcceleratorPedal",
+     "mux": null,
+     "start": 47,
+     "len": 10,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 0.125,
+     "offset": 0,
+     "unit": "%",
+     "comment": "accelerator pedal, 800 = fully down",
+     "check": "confirmed: equals VCM 22 11 32 (1.000). Never above 20 with the brake on",
+     "ours": true
     }
    ],
    "comment": "VCM",
@@ -461,7 +515,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "BrakePressure2",
@@ -472,7 +527,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "BrakePressure3",
@@ -483,7 +539,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "BrakePressure4",
@@ -494,7 +551,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_1CA_4",
@@ -505,7 +563,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "RegenBraking",
@@ -516,7 +575,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_1CA_5_2",
@@ -527,7 +587,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_1CA_6",
@@ -538,7 +599,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_1CA_7",
@@ -549,7 +611,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     }
    ],
    "comment": "Brake Control Module (Not present on MY2013)",
@@ -575,7 +638,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "Nm",
-     "comment": "Appears to be target regen before getting qualified by charge level, etc."
+     "comment": "Appears to be target regen before getting qualified by charge level, etc.",
+     "check": "plausible: regen asked for; VCM 22 11 18 follows it (0.91). Unit not known; 2046 = no value"
     },
     {
      "name": "Unknown_1CB_1",
@@ -586,7 +650,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "plausible: bits 7-5 belong to the regen request in byte 0; bits 1-0 are 3 only in the first moments after switch-on"
     },
     {
      "name": "BrakingForce",
@@ -598,7 +663,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "N",
-     "comment": ""
+     "comment": "",
+     "check": "plausible: total braking asked for, follows regen plus brake pressure (0.92). Unit not known; 2046 = no value"
     },
     {
      "name": "Unknown_1CB_4",
@@ -609,7 +675,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "plausible: 96 normally, 99 while byte 5 reads FC or more (no value yet), 16 in 2 % of samples while starting"
     },
     {
      "name": "Unknown_1CB_5",
@@ -620,7 +687,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see MessageCounter_1CB"
     },
     {
      "name": "Unknown_1CB_6",
@@ -631,7 +699,36 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see Checksum_1CB"
+    },
+    {
+     "name": "MessageCounter_1CB",
+     "mux": null,
+     "start": 41,
+     "len": 2,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "message counter 0-3",
+     "check": "confirmed: steps by 2 or wraps",
+     "ours": true
+    },
+    {
+     "name": "Checksum_1CB",
+     "mux": null,
+     "start": 55,
+     "len": 8,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "checksum",
+     "check": "confirmed: CRC-8, polynomial 0x85, start 0, over bytes 0-5; right in all 3,000 messages tested",
+     "ours": true
     }
    ],
    "comment": "Brake Module",
@@ -644,7 +741,22 @@
   {
    "id": "0x1CC",
    "name": null,
-   "signals": [],
+   "signals": [
+    {
+     "name": "BrakePedalTravel",
+     "mux": null,
+     "start": 7,
+     "len": 10,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "how far the brake pedal is pressed",
+     "check": "plausible: 0 with the pedal up, 71-178 with it down, follows the braking asked for (0.86). Unit not known",
+     "ours": true
+    }
+   ],
    "bus": "not in database",
    "seen_on_this_car": true,
    "warning": false,
@@ -668,7 +780,7 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "Nm",
-     "check": "follows regen torque; the unit is not Nm (about 0.23 Nm per count)"
+     "check": "plausible: follows regen torque; the unit is not Nm (about 0.23 Nm per count)"
     },
     {
      "name": "Unknown_1D5_2",
@@ -679,7 +791,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_1D5_3",
@@ -690,7 +803,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see MessageCounter_1D5"
     },
     {
      "name": "Unknown_1D5_4",
@@ -701,7 +815,36 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see Checksum_1D5"
+    },
+    {
+     "name": "MessageCounter_1D5",
+     "mux": null,
+     "start": 25,
+     "len": 2,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "message counter 0-3",
+     "check": "confirmed: only these four values, evenly",
+     "ours": true
+    },
+    {
+     "name": "Checksum_1D5",
+     "mux": null,
+     "start": 39,
+     "len": 8,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "checksum",
+     "check": "confirmed: 0x01 + 0xD5 + the other bytes; right in all 703,454 messages",
+     "ours": true
     }
    ],
    "seen_on_this_car": true,
@@ -712,7 +855,22 @@
   {
    "id": "0x1D6",
    "name": null,
-   "signals": [],
+   "signals": [
+    {
+     "name": "ReadyToDrive_1D6",
+     "mux": null,
+     "start": 35,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "ready to drive",
+     "check": "confirmed: same as 0x50D ReadyLampSignal",
+     "ours": true
+    }
+   ],
    "bus": "not in database",
    "seen_on_this_car": true,
    "warning": false,
@@ -735,7 +893,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_1F9_1",
@@ -746,7 +905,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_1F9_2",
@@ -757,7 +917,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_1F9_3",
@@ -768,7 +929,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_1F9_4",
@@ -779,7 +941,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_1F9_5",
@@ -790,7 +953,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_1F9_6",
@@ -801,7 +965,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_1F9_7",
@@ -812,7 +977,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     }
    ],
    "comment": "VCM?",
@@ -837,7 +1003,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 255"
     },
     {
      "name": "Unknown_215_1",
@@ -848,7 +1015,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 240"
     },
     {
      "name": "Unknown_215_2",
@@ -859,7 +1027,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 255"
     },
     {
      "name": "Unknown_215_3",
@@ -870,7 +1039,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_215_4",
@@ -881,7 +1051,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 255"
     },
     {
      "name": "Unknown_215_5",
@@ -892,7 +1063,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 255"
     }
    ],
    "comment": "? Key system ?",
@@ -917,7 +1089,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see IgnitionOn_216, Horn_216"
     },
     {
      "name": "Unknown_216_1",
@@ -928,7 +1101,50 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see GearInPark"
+    },
+    {
+     "name": "IgnitionOn_216",
+     "mux": null,
+     "start": 1,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "car switched on",
+     "check": "confirmed: same as 0x60D vehicle state 3",
+     "ours": true
+    },
+    {
+     "name": "Horn_216",
+     "mux": null,
+     "start": 2,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "horn of the alarm",
+     "check": "same model: pulses with the alarm and panic button",
+     "ours": true
+    },
+    {
+     "name": "GearInPark",
+     "mux": null,
+     "start": 10,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "gear lever in park",
+     "check": "confirmed: on when 0x421 says P",
+     "ours": true
     }
    ],
    "comment": "Related to proximity key? I saw these messages on CAR can when there shouldn't be activity but I was walking near the car.",
@@ -940,7 +1156,92 @@
   {
    "id": "0x239",
    "name": null,
-   "signals": [],
+   "signals": [
+    {
+     "name": "AcceleratorPedal_239",
+     "mux": null,
+     "start": 47,
+     "len": 10,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 0.125,
+     "offset": 0,
+     "unit": "%",
+     "comment": "accelerator pedal, same scale as 0x180",
+     "check": "confirmed: equals 0x180 (0.999)",
+     "ours": true
+    },
+    {
+     "name": "AcceleratorPedalSensor_239",
+     "mux": null,
+     "start": 7,
+     "len": 10,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "accelerator pedal, second reading",
+     "check": "confirmed: follows 0x180 (0.998)",
+     "ours": true
+    },
+    {
+     "name": "BrakePedal_239",
+     "mux": null,
+     "start": 37,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "brake pedal pressed",
+     "check": "confirmed: same as 0x35D",
+     "ours": true
+    },
+    {
+     "name": "CruiseButton_239",
+     "mux": null,
+     "start": 24,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "cruise on/off button held",
+     "check": "confirmed: cruise goes on within a second, 6 of 6 presses; same in a 2017 recording",
+     "ours": true
+    },
+    {
+     "name": "CruiseResPlus",
+     "mux": null,
+     "start": 28,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "cruise RES/+ button held, 0.1-0.2 s a press. Does nothing else with cruise off",
+     "check": "confirmed: the set speed goes up (335 presses)",
+     "ours": true
+    },
+    {
+     "name": "CruiseSetMinus",
+     "mux": null,
+     "start": 27,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "cruise SET/- button held, 0.1-0.2 s a press. Does nothing else with cruise off",
+     "check": "confirmed: the set speed goes down (274 presses)",
+     "ours": true
+    }
+   ],
    "bus": "not in database",
    "seen_on_this_car": true,
    "warning": false,
@@ -963,7 +1264,8 @@
      "signed": false,
      "scale": 2.5,
      "offset": 0.0,
-     "unit": "Nm"
+     "unit": "Nm",
+     "check": "plausible: stability control asking for less torque; idle value (5115) in practically every sample"
     },
     {
      "name": "MotorTorqueRequestAbs",
@@ -974,7 +1276,8 @@
      "signed": false,
      "scale": 2.5,
      "offset": 0.0,
-     "unit": "Nm"
+     "unit": "Nm",
+     "check": "plausible: as above, idle value 5125"
     },
     {
      "name": "TorqueDownRequestType",
@@ -985,7 +1288,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "plausible: 0 except for a few samples"
     },
     {
      "name": "Unknown_245_4",
@@ -997,7 +1301,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Just ramps and wraps"
+     "comment": "Just ramps and wraps",
+     "check": "see MessageCounter2_245"
     },
     {
      "name": "Unknown_245_5",
@@ -1008,7 +1313,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "OPEN: 0 in all but 158 of 668,208 samples"
     },
     {
      "name": "VDC_TorqueDownRequest_2",
@@ -1019,7 +1325,8 @@
      "signed": false,
      "scale": 2.5,
      "offset": 0.0,
-     "unit": "Nm"
+     "unit": "Nm",
+     "check": "plausible: as above, idle value 5115"
     },
     {
      "name": "Unknown_245_7",
@@ -1030,7 +1337,50 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see MessageCounter_245"
+    },
+    {
+     "name": "MessageCounter_245",
+     "mux": null,
+     "start": 57,
+     "len": 2,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "message counter 0-3",
+     "check": "confirmed: counts up message by message",
+     "ours": true
+    },
+    {
+     "name": "MessageCounter2_245",
+     "mux": null,
+     "start": 39,
+     "len": 8,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "second message counter, in steps of 5",
+     "check": "confirmed",
+     "ours": true
+    },
+    {
+     "name": "TractionControlOff_245",
+     "mux": null,
+     "start": 24,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "traction control switched off",
+     "check": "same model: agrees with 0x354",
+     "ours": true
     }
    ],
    "comment": "???",
@@ -1056,7 +1406,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "kW",
-     "comment": ""
+     "comment": "",
+     "check": "confirmed: kW the motor may use now, equals VCM 22 11 44"
     },
     {
      "name": "PowerConsumptMotor_m100_div0p05",
@@ -1081,7 +1432,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "kW",
-     "comment": ""
+     "comment": "",
+     "check": "confirmed: kW regen allowed now, equals VCM 22 11 45 (0.999). Falls as the battery fills"
     }
    ],
    "comment": "Data for instrumentation cluster",
@@ -1108,7 +1460,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Some activity here even when car is off, might be related to other dash lights (like the red key light)"
+     "comment": "Some activity here even when car is off, might be related to other dash lights (like the red key light)",
+     "check": "see Unknown_280_slow"
     },
     {
      "name": "Unknown_280_1",
@@ -1120,7 +1473,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Some activity here even when car is off, might be related to other dash lights (like the red key light) 370Z had seatbelt status as byte 0 bit 0. Need to verify. Could probably sync video of startup and CAN log to get the various lights and bytes used"
+     "comment": "Some activity here even when car is off, might be related to other dash lights (like the red key light) 370Z had seatbelt status as byte 0 bit 0. Need to verify. Could probably sync video of startup and CAN log to get the various lights and bytes used",
+     "check": "never changes: always 255"
     },
     {
      "name": "Unknown_280_2",
@@ -1131,7 +1485,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 192"
     },
     {
      "name": "Unknown_280_3",
@@ -1142,7 +1497,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "VehicleSpeedCluster",
@@ -1155,7 +1511,7 @@
      "offset": 0.0,
      "unit": "km/h",
      "comment": ".0062 scalar seems to match mph",
-     "check": "confirmed: the speed the dash shows, 2.8 % above GPS"
+     "check": "confirmed: speed from the instrument panel, 2.8 % above GPS. The number it displays is 0x355 bytes 2-3"
     },
     {
      "name": "Unknown_280_6",
@@ -1166,7 +1522,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 255"
     },
     {
      "name": "Unknown_280_7",
@@ -1177,7 +1534,22 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 192"
+    },
+    {
+     "name": "Unknown_280_slow",
+     "mux": null,
+     "start": 1,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "not identified",
+     "check": "OPEN: goes on only while standing, goes off at switch-off or at 4-32 km/h",
+     "ours": true
     }
    ],
    "comment": "Instrumentation cluster output TODO: This area might contain lots of signals, see the LAN.pdf",
@@ -1241,7 +1613,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "plausible: a counter while rolling, not calibrated"
     },
     {
      "name": "DistanceTraveled2",
@@ -1252,7 +1625,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "plausible: a counter while rolling, not calibrated"
     }
    ],
    "comment": "ABS Module Common with other Nissans such as 370Z",
@@ -1302,7 +1676,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "284 contains speed, this message left empty"
+     "comment": "284 contains speed, this message left empty",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_285_6",
@@ -1313,7 +1688,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see MessageCounter_285"
     },
     {
      "name": "Unknown_285_7",
@@ -1324,7 +1700,36 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see Checksum_285"
+    },
+    {
+     "name": "MessageCounter_285",
+     "mux": null,
+     "start": 55,
+     "len": 8,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "message counter in steps of 5",
+     "check": "confirmed",
+     "ours": true
+    },
+    {
+     "name": "Checksum_285",
+     "mux": null,
+     "start": 63,
+     "len": 8,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "checksum",
+     "check": "confirmed: 0x02 + 0x85 + bytes 0-6; right in all 668,325 messages",
+     "ours": true
     }
    ],
    "comment": "ABS Module Common with other Nissans such as 370Z",
@@ -1336,7 +1741,22 @@
   {
    "id": "0x286",
    "name": null,
-   "signals": [],
+   "signals": [
+    {
+     "name": "VehicleSpeed_286",
+     "mux": null,
+     "start": 7,
+     "len": 8,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 0.2123,
+     "offset": 0,
+     "unit": "km/h",
+     "comment": "speed in about 0.21 km/h steps",
+     "check": "confirmed: follows 0x284 (0.997)",
+     "ours": true
+    }
+   ],
    "bus": "not in database",
    "seen_on_this_car": true,
    "warning": false,
@@ -1359,7 +1779,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see ForwardAcceleration"
     },
     {
      "name": "Unknown_292_1",
@@ -1370,7 +1791,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see ForwardAcceleration, SidewaysAcceleration"
     },
     {
      "name": "Unknown_292_2",
@@ -1381,7 +1803,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see SidewaysAcceleration"
     },
     {
      "name": "LeadAcidBatteryVoltage",
@@ -1394,7 +1817,7 @@
      "offset": 0.0,
      "unit": "dV",
      "comment": "Example, 7F = 12.7V",
-     "check": "WRONG: stays near 12.8 while the 12 V system moves 11.9-14.4 V. Use LBC group 1 bytes 22-23 / 1000",
+     "check": "WRONG: this is the top of the yaw-rate sensor, see YawRate. It rests near 128, which looked like 12.8 V",
      "wrong": true
     },
     {
@@ -1406,7 +1829,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see YawRate"
     },
     {
      "name": "Unknown_292_5",
@@ -1417,7 +1841,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "FrictionBrakePressure",
@@ -1429,7 +1854,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Measured to provide the same braking force as 55 regen motor amps (cc180.23) per tick"
+     "comment": "Measured to provide the same braking force as 55 regen motor amps (cc180.23) per tick",
+     "check": "confirmed: 0 in 99.9 % of samples with the brake pedal up, and the car slows down with it. Unit not known"
     },
     {
      "name": "Unknown_292_7",
@@ -1440,7 +1866,64 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see MessageCounter_292"
+    },
+    {
+     "name": "MessageCounter_292",
+     "mux": null,
+     "start": 57,
+     "len": 2,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "message counter 0-3",
+     "check": "confirmed: only these four values, evenly",
+     "ours": true
+    },
+    {
+     "name": "ForwardAcceleration",
+     "mux": null,
+     "start": 7,
+     "len": 12,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 0.01,
+     "offset": -20.48,
+     "unit": "m/s2",
+     "comment": "acceleration sensor, forward, includes gravity: minus the change of speed it gives the SLOPE of the road",
+     "check": "confirmed: 100 counts per m/s2 against both the speed change (0.95) and the GPS climb (slope 0.92 over 60 s, 0.4 % off). Rests at 2028 on this car, so 0.2 m/s2 low; 4095 = no value",
+     "ours": true
+    },
+    {
+     "name": "SidewaysAcceleration",
+     "mux": null,
+     "start": 11,
+     "len": 12,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 0.01,
+     "offset": -20.48,
+     "unit": "m/s2",
+     "comment": "acceleration sensor, sideways",
+     "check": "confirmed: follows speed x turn rate (-0.87), so + = left. Scale taken from the forward sensor",
+     "ours": true
+    },
+    {
+     "name": "YawRate",
+     "mux": null,
+     "start": 31,
+     "len": 12,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 0.1,
+     "offset": -204.8,
+     "unit": "deg/s",
+     "comment": "how fast the car turns, + = left",
+     "check": "confirmed: follows steering x speed (-0.99) and the GPS course. Scale about 0.1 deg/s",
+     "ours": true
     }
    ],
    "comment": "ABS Module Common with other Nissans such as 370Z",
@@ -1465,7 +1948,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_2DE_1",
@@ -1476,7 +1960,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_2DE_2",
@@ -1487,7 +1972,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_2DE_3",
@@ -1498,7 +1984,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_2DE_4",
@@ -1509,7 +1996,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_2DE_5",
@@ -1520,7 +2008,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_2DE_6",
@@ -1532,7 +2021,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "03"
+     "comment": "03",
+     "check": "see RangeFine"
     },
     {
      "name": "Unknown_2DE_7",
@@ -1544,7 +2034,22 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "CA"
+     "comment": "CA",
+     "check": "see RangeFine"
+    },
+    {
+     "name": "RangeFine",
+     "mux": null,
+     "start": 55,
+     "len": 16,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 0.05,
+     "offset": 0,
+     "unit": "km",
+     "comment": "range left, same as the dash range in 0.05 km steps",
+     "check": "confirmed: exactly 2 x 0x5A9 RangeInstrument (1.000)",
+     "ours": true
     }
    ],
    "comment": "???",
@@ -1570,7 +2075,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Steering force applied to wheel"
+     "comment": "Steering force applied to wheel",
+     "check": "plausible: 3 at rest, rises when the wheel turns (also in labelled 2015/2017 recordings)"
     }
    ],
    "comment": "Steering Angle Sensor, force applied",
@@ -1596,7 +2102,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Only saw once in a log about the time I left to go inside. Maybe related to the \\\"key is leaving the car while on\\\" chirp?"
+     "comment": "Only saw once in a log about the time I left to go inside. Maybe related to the \\\"key is leaving the car while on\\\" chirp?",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_342_1",
@@ -1607,7 +2114,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_342_2",
@@ -1618,7 +2126,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_342_3",
@@ -1629,7 +2138,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_342_4",
@@ -1640,7 +2150,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_342_5",
@@ -1651,7 +2162,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_342_6",
@@ -1662,7 +2174,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_342_7",
@@ -1673,7 +2186,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     }
    ],
    "comment": "? Key system ? 370Z notes this is related to key fob info",
@@ -1698,7 +2212,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_351_1",
@@ -1709,7 +2224,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_351_2",
@@ -1720,7 +2236,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_351_3",
@@ -1731,7 +2248,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_351_4",
@@ -1742,7 +2260,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_351_5",
@@ -1753,7 +2272,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see PressBrakeHint, NotReady_351"
     },
     {
      "name": "Unknown_351_6",
@@ -1764,7 +2284,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "plausible: key and start events. 66 normally, 194 in the first seconds after switch-on or off"
     },
     {
      "name": "Unknown_351_7",
@@ -1775,7 +2296,78 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see IgnitionOn_351"
+    },
+    {
+     "name": "PressBrakeHint",
+     "mux": null,
+     "start": 43,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "waiting for the brake pedal",
+     "check": "plausible: only while standing, goes off as the brake pedal is pressed (about half of 31 times)",
+     "ours": true
+    },
+    {
+     "name": "NotReady_351",
+     "mux": null,
+     "start": 41,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "switched on but not ready to drive",
+     "check": "same model: comes on when switched on without the brake pedal, off at switch-off",
+     "ours": true
+    },
+    {
+     "name": "LockRequest",
+     "mux": null,
+     "start": 14,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "doors being locked",
+     "check": "same model: key fob, door button and automatic locking",
+     "ours": true
+    },
+    {
+     "name": "UnlockRequest",
+     "mux": null,
+     "start": 15,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "doors being unlocked",
+     "check": "same model: key fob and door button",
+     "ours": true
+    },
+    {
+     "name": "IgnitionOn_351",
+     "mux": null,
+     "start": 57,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "car switched on",
+     "check": "confirmed: same as 0x60D",
+     "ours": true
     }
    ],
    "comment": "???",
@@ -1812,7 +2404,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_354_3",
@@ -1823,7 +2416,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "ESP_Disabled",
@@ -1835,7 +2429,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "True when traction control disabled"
+     "comment": "True when traction control disabled",
+     "check": "same model: traction control switched off. Nissan navigation software reads byte 6 for ABS state too"
     },
     {
      "name": "Unknown_354_5",
@@ -1846,7 +2441,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see MessageCounter_354"
     },
     {
      "name": "Unknown_354_6",
@@ -1857,7 +2453,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see BrakePedal_354, ABSMalfunction, ABSinRegulation"
     },
     {
      "name": "Unknown_354_7",
@@ -1868,7 +2465,64 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "OPEN: 0 in all but 80 of 560,525 samples"
+    },
+    {
+     "name": "MessageCounter_354",
+     "mux": null,
+     "start": 44,
+     "len": 2,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "message counter 0-3",
+     "check": "confirmed: only these four values, evenly",
+     "ours": true
+    },
+    {
+     "name": "BrakePedal_354",
+     "mux": null,
+     "start": 52,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "brake pedal pressed",
+     "check": "confirmed: same as 0x35D in 99.7 % of samples",
+     "ours": true
+    },
+    {
+     "name": "ABSMalfunction",
+     "mux": null,
+     "start": 55,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "ABS fault, name from Nissan's navigation software",
+     "check": "never on here; meaning from Nissan's navigation software",
+     "ours": true
+    },
+    {
+     "name": "ABSinRegulation",
+     "mux": null,
+     "start": 54,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "ABS working, name from Nissan's navigation software",
+     "check": "plausible: on in a handful of samples; meaning from Nissan's navigation software",
+     "ours": true
     }
    ],
    "comment": "ABS Module Same as 370Z",
@@ -1894,7 +2548,7 @@
      "scale": 0.01,
      "offset": 0.0,
      "unit": "",
-     "check": "confirmed: the speed the dash shows, 2.8 % above GPS"
+     "check": "confirmed: same as 0x280, 2.8 % above GPS"
     },
     {
      "name": "VehicleSpeedToVCM2",
@@ -1905,7 +2559,8 @@
      "signed": false,
      "scale": 0.01,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: the speed SHOWN on the dash, km/h: 1.087 x byte 0-1 and 1.12 x the real speed on this car. Cruise set speeds match it exactly; on the US cars it is only 1.02 x. 655.35 = no value"
     },
     {
      "name": "ClusterUnitsSelected",
@@ -1917,7 +2572,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Selected dash miles/eff units 0x00=km;0x20=mi"
+     "comment": "Selected dash miles/eff units 0x00=km;0x20=mi",
+     "check": "confirmed: 0 = km here; 0x20 = miles on the US cars"
     },
     {
      "name": "Unknown_355_5",
@@ -1928,7 +2584,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "ClusterOdometerUnits",
@@ -1966,7 +2623,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "same model: one pulse per lock (64) or unlock (2 or 4) from the key or door button"
     },
     {
      "name": "HeadlightStatus",
@@ -1978,7 +2636,9 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "1 = ON, changes with manual control or auto"
+     "comment": "1 = ON, changes with manual control or auto",
+     "check": "WRONG on this car: always 0 here, also with the lights on. Use 0x625",
+     "wrong": true
     },
     {
      "name": "Unknown_358_1rest",
@@ -1989,7 +2649,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 8"
     },
     {
      "name": "TurnSignalStatus",
@@ -2013,7 +2674,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_358_4",
@@ -2024,7 +2686,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see InsideBuzzer"
     },
     {
      "name": "Unknown_358_5",
@@ -2035,7 +2698,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_358_6",
@@ -2046,7 +2710,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_358_7",
@@ -2057,7 +2722,36 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
+    },
+    {
+     "name": "InsideBuzzer",
+     "mux": null,
+     "start": 39,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "buzzer and bulb test",
+     "check": "plausible: on for 1 s at every start, and while the tyre warning is on (0.95)",
+     "ours": true
+    },
+    {
+     "name": "UnlockEvent",
+     "mux": null,
+     "start": 31,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "unlocked with the key",
+     "check": "same model",
+     "ours": true
     }
    ],
    "comment": "Body Control Module",
@@ -2083,7 +2777,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see IgnitionOn_35D, StartRequest, RearDemister"
     },
     {
      "name": "Unknown_35D_1",
@@ -2094,7 +2789,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 3"
     },
     {
      "name": "Unknown_35D_2",
@@ -2105,7 +2801,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see FrontWiper, FrontWasher"
     },
     {
      "name": "Unknown_35D_3",
@@ -2116,7 +2813,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_35D_4",
@@ -2127,7 +2825,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see BrakePedal"
     },
     {
      "name": "Unknown_35D_5",
@@ -2138,7 +2837,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_35D_6",
@@ -2149,7 +2849,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_35D_7",
@@ -2160,7 +2861,106 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
+    },
+    {
+     "name": "IgnitionOn_35D",
+     "mux": null,
+     "start": 7,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "car switched on",
+     "check": "confirmed: same as 0x60D vehicle state 3",
+     "ours": true
+    },
+    {
+     "name": "StartRequest",
+     "mux": null,
+     "start": 6,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "start button pressed with the brake",
+     "check": "same model: 1.7 s during every start",
+     "ours": true
+    },
+    {
+     "name": "RearDemister",
+     "mux": null,
+     "start": 2,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "rear window demister on",
+     "check": "confirmed: same as the relay in 0x625; switched on and off in a 2015 recording",
+     "ours": true
+    },
+    {
+     "name": "FrontWiper",
+     "mux": null,
+     "start": 23,
+     "len": 3,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "front wipers asked for: 0 off, 6 low, 7 high. Nissan calls it FrontWipingRequest",
+     "check": "confirmed: agrees with the wiper relays in 0x625; stepped through in a 2017 recording",
+     "ours": true
+    },
+    {
+     "name": "FrontWasher",
+     "mux": null,
+     "start": 16,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "front windscreen washer",
+     "check": "plausible: 6 times, about 1.1 s each, the front wipers start right after. The rear washer and rear wiper do not show on this cable (10 presses on 2 Jan 2027, and a 2017 recording)",
+     "ours": true
+    },
+    {
+     "name": "BrakePedal",
+     "mux": null,
+     "start": 36,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "brake pedal pressed (Nissan: CloseActiveBrakeSwitch)",
+     "check": "confirmed: the car slows at 0.47 m/s2 with it and 0 without; no pedal pressure without it. Same in labelled 2015/2017 recordings",
+     "ours": true
+    },
+    {
+     "name": "ChargeFlapButton",
+     "mux": null,
+     "start": 43,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "charge flap button on the key",
+     "check": "same model",
+     "ours": true
     }
    ],
    "comment": "Body Control Module",
@@ -2187,7 +2987,8 @@
      "scale": 0.25,
      "offset": 0.0,
      "unit": "PSI",
-     "comment": "FL?"
+     "comment": "FL?",
+     "check": "pressure confirmed, wheel not: see tyre_2_psi. Needs a parked test"
     },
     {
      "name": "TirePressure2",
@@ -2199,7 +3000,8 @@
      "scale": 0.25,
      "offset": 0.0,
      "unit": "PSI",
-     "comment": "FR?"
+     "comment": "FR?",
+     "check": "confirmed: front LEFT on this car (the database guesses front right), x 0.25 psi"
     },
     {
      "name": "TirePressure3",
@@ -2211,7 +3013,8 @@
      "scale": 0.25,
      "offset": 0.0,
      "unit": "PSI",
-     "comment": "RL?"
+     "comment": "RL?",
+     "check": "pressure confirmed, wheel not: see tyre_4_psi. Needs a parked test"
     },
     {
      "name": "TirePressure4",
@@ -2223,7 +3026,22 @@
      "scale": 0.25,
      "offset": 0.0,
      "unit": "PSI",
-     "comment": "RR?"
+     "comment": "RR?",
+     "check": "pressure confirmed, wheel not: see tyre_5_psi. Needs a parked test"
+    },
+    {
+     "name": "TyreWarning",
+     "mux": null,
+     "start": 4,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "low tyre pressure warning",
+     "check": "confirmed 17 Dec 2026: on with the flat front left",
+     "ours": true
     }
    ],
    "comment": "Tire Pressure Monitoring System",
@@ -2287,7 +3105,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Dala: Static 0x40"
+     "comment": "Dala: Static 0x40",
+     "check": "never changes: always 44"
     },
     {
      "name": "Unknown_481_2",
@@ -2299,7 +3118,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Dala: Static 0x00"
+     "comment": "Dala: Static 0x00",
+     "check": "OPEN: bit 7 blinks as the climate is switched on with the fan rising"
     }
    ],
    "comment": "??? Unknown sender module",
@@ -2335,7 +3155,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "0-59"
+     "comment": "0-59",
+     "check": "WRONG PLACE on this car: the seconds are in byte 2, see Clock signals"
     },
     {
      "name": "Unknown_509_2",
@@ -2346,7 +3167,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see ClockSeconds"
     },
     {
      "name": "Unknown_509_3",
@@ -2357,7 +3179,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see ClockMinutes"
     },
     {
      "name": "Unknown_509_4",
@@ -2368,7 +3191,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_509_5",
@@ -2379,7 +3203,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 85"
     },
     {
      "name": "Unknown_509_6",
@@ -2390,7 +3215,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see MessageCounter_509"
     },
     {
      "name": "Unknown_509_7",
@@ -2401,7 +3227,64 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 255"
+    },
+    {
+     "name": "ClockHours",
+     "mux": null,
+     "start": 15,
+     "len": 5,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "clock: hours",
+     "check": "confirmed: the car's clock, set to UK winter time and steady at 1.6 s behind GPS for three weeks; 31 = no value",
+     "ours": true
+    },
+    {
+     "name": "ClockSeconds",
+     "mux": null,
+     "start": 23,
+     "len": 6,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "clock: seconds",
+     "check": "confirmed against GPS; 63 = no value",
+     "ours": true
+    },
+    {
+     "name": "ClockMinutes",
+     "mux": null,
+     "start": 31,
+     "len": 6,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "clock: minutes",
+     "check": "confirmed against GPS; 63 = no value",
+     "ours": true
+    },
+    {
+     "name": "MessageCounter_509",
+     "mux": null,
+     "start": 53,
+     "len": 2,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "message counter 0-3",
+     "check": "confirmed: only these four values, evenly",
+     "ours": true
     }
    ],
    "comment": "???",
@@ -2427,7 +3310,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": ""
+     "comment": "",
+     "check": "plausible: 160 when the car is ready to drive, 0 otherwise"
     },
     {
      "name": "RefrigerantPressureSnsr_div0p02",
@@ -2439,7 +3323,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": ""
+     "comment": "",
+     "check": "confirmed: air-con refrigerant pressure, equals VCM 22 11 2E (1.000) and rises with the air con on. Unit not known"
     },
     {
      "name": "ACStatusBits_RestUnknown",
@@ -2451,7 +3336,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "00,80 BIT1 = Rear defrost on/off"
+     "comment": "00,80 BIT1 = Rear defrost on/off",
+     "check": "confirmed: 0x80 = ready to drive, 0x20 = rear demister on (agrees with 0x35D and 0x625)"
     },
     {
      "name": "Unknown_50A_5",
@@ -2463,7 +3349,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "a0"
+     "comment": "a0",
+     "check": "confirmed: 33 while the car is on, 2 or 34 while it is going on or off (bit 0 equals the ignition bit of 0x216)"
     },
     {
      "name": "Unknown_50A_6",
@@ -2475,7 +3362,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "04 , Only present in 2013+ (otherwise frame stops at 6bytes)"
+     "comment": "04 , Only present in 2013+ (otherwise frame stops at 6bytes)",
+     "check": "confirmed: 4 while the motor computer is awake, 0 otherwise (0x510 has no value then)"
     },
     {
      "name": "Unknown_50A_7",
@@ -2487,7 +3375,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "00 , Only present in 2013+ (otherwise frame stops at 6bytes)"
+     "comment": "00 , Only present in 2013+ (otherwise frame stops at 6bytes)",
+     "check": "never changes: always 0"
     },
     {
      "name": "VcmActivation",
@@ -2498,7 +3387,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: 2 = ready to drive, 0 = not (agrees with four other frames)"
     },
     {
      "name": "PRUN_50A",
@@ -2509,7 +3399,22 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "plausible: a counter 0-3"
+    },
+    {
+     "name": "EcoMode_50A",
+     "mux": null,
+     "start": 15,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "ECO mode, 1 = on",
+     "check": "same model: changes with the ECO button. On in practically every sample here",
+     "ours": true
     }
    ],
    "comment": "VCM relay from A/C Auto Amp and AC Pressor Sensor (which is measured directly from VCM) Message is identical on EV CAN and CAR CAN (100ms) AC compressor pressure goes directly into VCM, this value is only for Consult reference",
@@ -2534,7 +3439,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see DashBatteryPercent"
     },
     {
      "name": "Unknown_50D_1",
@@ -2545,7 +3451,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_50D_3",
@@ -2556,7 +3463,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_50D_4",
@@ -2567,7 +3475,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see DoorOpenWarning"
     },
     {
      "name": "Unknown_50D_6",
@@ -2578,7 +3487,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see TurtleReason"
     },
     {
      "name": "Unknown_50D_8",
@@ -2589,7 +3499,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: 128 = ready to drive, same as 0x50D ReadyLampSignal"
     },
     {
      "name": "ReadyLampSignal",
@@ -2600,7 +3511,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: 2 = ready to drive. Same in labelled 2015/2017 recordings"
     },
     {
      "name": "ChargeLampSignal",
@@ -2611,7 +3523,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "WRONG as \"charging\": 2 when the car is on or asleep but NOT ready to drive, and it goes to 0 when charging starts (here and in labelled 2015/2017 recordings)"
     },
     {
      "name": "EvSystemWarningLight",
@@ -2622,7 +3535,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed as a lamp test: 2 for the first 2 s after switch-on, otherwise 0. Never lit by a fault in the recordings"
     },
     {
      "name": "Unknown_50D_7",
@@ -2633,7 +3547,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "VspBeepCount",
@@ -2645,12 +3560,69 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Send non-zero values for 3 packets to trigger beep"
+     "comment": "Send non-zero values for 3 packets to trigger beep",
+     "check": "same model: 1, 2 or 3 short beeps (plug in, charge start, charge flap)"
+    },
+    {
+     "name": "DoorOpenWarning",
+     "mux": null,
+     "start": 39,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "driver door open warning",
+     "check": "plausible: comes on as the driver door opens while standing (16 of 20 times), never while moving. Needs a parked test",
+     "ours": true
+    },
+    {
+     "name": "DashBatteryPercent",
+     "mux": null,
+     "start": 7,
+     "len": 8,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "%",
+     "comment": "battery % on the dash, 254 = no value",
+     "check": "confirmed: the figure on the dash; follows the gids",
+     "ours": true
+    },
+    {
+     "name": "TurtleLamp",
+     "mux": null,
+     "start": 43,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "power limited (\"turtle\"). Nissan calls it SLOW lamp",
+     "check": "confirmed: on for 2 s at every switch-on (lamp test) and for 70 s on 31 Dec 2026 from 13:01:15 UTC, just when cell 18 collapsed",
+     "ours": true
+    },
+    {
+     "name": "TurtleReason",
+     "mux": null,
+     "start": 55,
+     "len": 3,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "why the turtle is on. Nissan calls it CauseOfSLOW",
+     "check": "plausible: 4 during the turtle of 31 Dec 2026, which was low cell voltage; 0 otherwise",
+     "ours": true
     }
    ],
    "seen_on_this_car": true,
    "warning": true,
-   "this_car": "ready / charge / EV system warning lamps per DBC",
+   "this_car": "dash battery %, ready and turtle lamps confirmed 2 Jan 2027",
    "status": "unchecked",
    "source": "third_party/leaf_can_bus_messages + this car"
   },
@@ -2671,7 +3643,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": ""
+     "comment": "",
+     "check": "confirmed: energy meter of the motor while driving (not regen), about 0.25 Wh per count, wraps 254 to 0, 255 = no value"
     },
     {
      "name": "IntegratedPowerConsumptionAux",
@@ -2683,7 +3656,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Increments roughly every second"
+     "comment": "Increments roughly every second",
+     "check": "confirmed: energy meter of the other loads, 0.02 Wh per count, wraps 14 to 0, 15 = no value"
     },
     {
      "name": "ClimateControlActive",
@@ -2694,7 +3668,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "same model: air-con compressor asked for (on for cooling and defrost, off for heating)"
     },
     {
      "name": "ClimateControlPowerConsumption",
@@ -2718,7 +3693,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: x 0.1 kW, lights, fan, demister and other 12 V loads as the car estimates them. The energy counter in the same frame gives 108 W per step"
     },
     {
      "name": "EcoTree",
@@ -2729,7 +3705,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "plausible: Nissan calls it ECO meter 2 (from its navigation software); builds up over a drive"
     },
     {
      "name": "Unknown_510_6",
@@ -2740,7 +3717,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see ChargeState_510"
     },
     {
      "name": "OutsideAmbientTemperature",
@@ -2764,7 +3742,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: 0 not charging, 2 AC charge (7 sessions), 3 fast charge (31 Dec 2026). 1 = 120 V charge in labelled 2015/2017 recordings"
     },
     {
      "name": "IntegratedPowerConsumptionAc",
@@ -2775,7 +3754,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: energy meter of heater and air con, 0.02 Wh per count (0.0197 measured against the climate power), wraps 30 to 0, 31 = no value"
     },
     {
      "name": "EcoIndicator",
@@ -2786,7 +3766,36 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "plausible: 0-15, changes with driving style; not compared with the dash"
+    },
+    {
+     "name": "ChargeLockSwitch",
+     "mux": null,
+     "start": 34,
+     "len": 2,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "charge connector lock switch: 3 middle (unlocked), 1 auto, 2 lock. It stays where it is put",
+     "check": "confirmed 2 Jan 2027: auto and lock in turn, five times each, and the same codes in a labelled 2017 recording. Never moved while driving before that",
+     "ours": true
+    },
+    {
+     "name": "ChargeState_510",
+     "mux": null,
+     "start": 51,
+     "len": 2,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "1 charging AC, 2 charging fast, 3 connected or off",
+     "check": "plausible: 1 in all seven AC charges, 2 in the fast charge, 3 after switch-off",
+     "ours": true
     }
    ],
    "comment": "VCM relay from A/C Auto Amp, to eyebrow display and A/V unit",
@@ -2813,7 +3822,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "12,3c- CC Off; a0,da- CC On"
+     "comment": "12,3c- CC Off; a0,da- CC On",
+     "check": "WRONG as climate status: switches between 2 values whatever the climate does"
     },
     {
      "name": "Unknown_54A_1",
@@ -2825,7 +3835,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "00 (80 in 2013+)"
+     "comment": "00 (80 in 2013+)",
+     "check": "never changes: always 128"
     },
     {
      "name": "Unknown_54A_2",
@@ -2837,7 +3848,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "70"
+     "comment": "70",
+     "check": "never changes: always 112"
     },
     {
      "name": "Unknown_54A_3",
@@ -2849,7 +3861,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "06,0a,0b,0f"
+     "comment": "06,0a,0b,0f",
+     "check": "see ClimateButtonFlip_54A, ClimateRunning_54A"
     },
     {
      "name": "ClimateControlTempSetpoint",
@@ -2861,7 +3874,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "00,39,52,53,54 (MY2011,2012)"
+     "comment": "00,39,52,53,54 (MY2011,2012)",
+     "check": "plausible: set temperature x 0.5 = C here (40-60 seen = 20-30 C), 0 = climate off. In the US cars it is whole F (72, 80 and 90 F tests). Needs a parked test"
     },
     {
      "name": "Unknown_54A_5",
@@ -2873,7 +3887,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "00"
+     "comment": "00",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_54A_6",
@@ -2885,7 +3900,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "00"
+     "comment": "00",
+     "check": "never changes: always 0"
     },
     {
      "name": "AmbientTempAC",
@@ -2899,6 +3915,34 @@
      "unit": "",
      "comment": "Appears to track ambient (+41) 0x83=90F;0x79=79F (90F & 79F read from dash); also some low reads at poweron 4f,8c-90",
      "check": "confirmed: raw - 40 = C, within about 1 C of 0x510"
+    },
+    {
+     "name": "ClimateButtonFlip_54A",
+     "mux": null,
+     "start": 24,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "flips each time a climate button is pressed",
+     "check": "same model: same as 0x54B FanSpeedStatusChange",
+     "ours": true
+    },
+    {
+     "name": "ClimateRunning_54A",
+     "mux": null,
+     "start": 26,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "0 climate off, 1 running",
+     "check": "confirmed: equals 0x54B, 99 % or more; the labelled US cars have it the other way round",
+     "ours": true
     }
    ],
    "comment": "VCM relay from A/C Auto Amp to A/V unit for climate display (100ms)",
@@ -2924,7 +3968,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Used to alert A/V unit that CC being toggled on or off by the user so the A/V can display the fan and CC settings on the display 00 no change, 01 change"
+     "comment": "Used to alert A/V unit that CC being toggled on or off by the user so the A/V can display the fan and CC settings on the display 00 no change, 01 change",
+     "check": "same model: bit 0 = 1 climate off, 0 on"
     },
     {
      "name": "ClimateOnOrOffStatus1",
@@ -2936,7 +3981,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "08 off, 78 on"
+     "comment": "08 off, 78 on",
+     "check": "same model: climate mode. 0x08 off or manual fan, 0x76 automatic cooling, 0x47 automatic heating, 0x78-79 air con with fan set by hand, 0x71/0x79 defrost"
     },
     {
      "name": "ClimateOnOrOffStatus2",
@@ -2948,7 +3994,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "80 off, 88 on"
+     "comment": "80 off, 88 on",
+     "check": "same model: where the air goes. 0x80 off, 0x88 face, 0x90 face and feet, 0x98 feet, 0xA0 feet and windscreen, 0xA8 windscreen"
     },
     {
      "name": "Unknown_54B_3",
@@ -2960,7 +4007,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "00,08,09,10,12 observed, mostly 09 while CC on"
+     "comment": "00,08,09,10,12 observed, mostly 09 while CC on",
+     "check": "see FanRunning, WindscreenDefrost"
     },
     {
      "name": "RequestedFanSpeed",
@@ -2972,7 +4020,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "speed",
-     "comment": "1<->7"
+     "comment": "1<->7",
+     "check": "same model: fan speed 0-7 (stepped through in two recordings)"
     },
     {
      "name": "Unknown_54B_5",
@@ -2983,7 +4032,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_54B_6",
@@ -2994,7 +4044,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "FanSpeedStatusChange",
@@ -3006,7 +4057,36 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Used to alert A/V unit that fan speed is being changed by the user so the A/V can display the fan and CC settings on the display 00 no change, 01 change"
+     "comment": "Used to alert A/V unit that fan speed is being changed by the user so the A/V can display the fan and CC settings on the display 00 no change, 01 change",
+     "check": "same model: flips each time a climate button is pressed"
+    },
+    {
+     "name": "FanRunning",
+     "mux": null,
+     "start": 28,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "climate running",
+     "check": "confirmed: same as 0x54A byte 3 bit 2",
+     "ours": true
+    },
+    {
+     "name": "WindscreenDefrost",
+     "mux": null,
+     "start": 31,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "air to the windscreen",
+     "check": "same model: on with the defrost button. Here only with the climate running",
+     "ours": true
     }
    ],
    "comment": "VCM relay from A/C Auto Amp to A/V unit for climate display (100ms)",
@@ -3032,7 +4112,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_551_1",
@@ -3043,7 +4124,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_551_2",
@@ -3054,7 +4136,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_551_3",
@@ -3065,7 +4148,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: 128 = car switched on, same as 0x56E and 0x216"
     },
     {
      "name": "AscdSpeedRequest_2",
@@ -3077,7 +4161,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "kmh",
-     "comment": "80 with CC on , 00 off"
+     "comment": "80 with CC on , 00 off",
+     "check": "confirmed: cruise set speed, 254 or 255 = none. In dash speed, which is 1.12 x the real speed here (18 set speeds from 50 to 100: 80 set = 71 km/h real)"
     },
     {
      "name": "Unknown_551_6",
@@ -3088,7 +4173,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see EcoMode"
     },
     {
      "name": "Unknown_551_7",
@@ -3099,7 +4185,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "AscdStatus",
@@ -3110,7 +4197,22 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: 0 cruise off, 5 on but not holding, 4 holding the speed. Same in labelled 2015/2017 recordings"
+    },
+    {
+     "name": "EcoMode",
+     "mux": null,
+     "start": 54,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "ECO mode, 1 = on",
+     "check": "same model: changes with the ECO button. Always on here",
+     "ours": true
     }
    ],
    "seen_on_this_car": true,
@@ -3135,7 +4237,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Most common value is 0x48 when receiving CAN packets or 0x68 when not receiving CAN packets."
+     "comment": "Most common value is 0x48 when receiving CAN packets or 0x68 when not receiving CAN packets.",
+     "check": "plausible: 0x48 on, 0x80 off, steps in between while starting and stopping"
     },
     {
      "name": "CurBeepSound",
@@ -3147,7 +4250,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Active when playing beeps"
+     "comment": "Active when playing beeps",
+     "check": "same model: outside beeps; 4 plug in, 8 charge start, 12 charge flap"
     },
     {
      "name": "CurDriveSound",
@@ -3159,7 +4263,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Active when playing the start-up or one of the drive sounds"
+     "comment": "Active when playing the start-up or one of the drive sounds",
+     "check": "same model: outside sound; 1 start and stop chime, 2 ready, 4 and 8 pulling away and slowing, 12 reverse"
     },
     {
      "name": "Unknown_559_0",
@@ -3171,7 +4276,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Seems always to have the value 0x10"
+     "comment": "Seems always to have the value 0x10",
+     "check": "never changes: always 16"
     }
    ],
    "comment": "VSP Information",
@@ -3197,7 +4303,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "dC*2",
-     "comment": ""
+     "comment": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "IGBTTemperature",
@@ -3209,7 +4316,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "dC*2",
-     "comment": ""
+     "comment": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "IGBTDriverBoardTemperature",
@@ -3221,7 +4329,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "dC*2",
-     "comment": "Temperature only active during drive (IGBT driver board?)"
+     "comment": "Temperature only active during drive (IGBT driver board?)",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "MotorTemperature",
@@ -3233,7 +4342,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "dC*2",
-     "comment": ""
+     "comment": "",
+     "check": "not sent: this frame never appears on this car"
     }
    ],
    "comment": "Inverter (100ms)",
@@ -3272,7 +4382,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Question:B2h Answer(LBC):AAh Question:5Dh Answer(LBC):55h This message is repeated 5x, to offer backwardscompability to 2011/2013 models. The message on these cars are run at 500ms."
+     "comment": "Question:B2h Answer(LBC):AAh Question:5Dh Answer(LBC):55h This message is repeated 5x, to offer backwardscompability to 2011/2013 models. The message on these cars are run at 500ms.",
+     "check": "confirmed: alternates AA and 55 as documented, no information"
     },
     {
      "name": "LB_IR_Sensor_Wave_Voltage",
@@ -3297,7 +4408,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "LB_PRUN_55B 00,01,02,03 Detection of frozen data. Message-PRUN-Diag. The transmitting node adds a message counter of 2bits or more to the end of the last data area (or just before the checksum). The value of the counter, which is initially 0, increments by one everytime new data is transmitted, and returned to zero when reaching the max value. The receiving node lets the first message pass without check, but for second next message and following, it check whether the counter number is different from the previous message."
+     "comment": "LB_PRUN_55B 00,01,02,03 Detection of frozen data. Message-PRUN-Diag. The transmitting node adds a message counter of 2bits or more to the end of the last data area (or just before the checksum). The value of the counter, which is initially 0, increments by one everytime new data is transmitted, and returned to zero when reaching the max value. The receiving node lets the first message pass without check, but for second next message and following, it check whether the counter number is different from the previous message.",
+     "check": "confirmed: a counter 0-3"
     },
     {
      "name": "CRC_55B",
@@ -3308,7 +4420,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "plausible: checksum, takes every value"
     },
     {
      "name": "LB_IR_Sensor_Malfunction",
@@ -3320,7 +4433,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "MODEMASK",
-     "comment": "Note! LB_IRSEN is the IR sensor fault flag - This flag can be set in salvage packs because the car itself has had an isolation fault, due to impact damage, and LB_IRSEN doesn't clear for a good long time after it's been set. Not possible to clear with Leafspy! If you encounter this error, drop the battery pack and open it up. Inspect for water intrusion."
+     "comment": "Note! LB_IRSEN is the IR sensor fault flag - This flag can be set in salvage packs because the car itself has had an isolation fault, due to impact damage, and LB_IRSEN doesn't clear for a good long time after it's been set. Not possible to clear with Leafspy! If you encounter this error, drop the battery pack and open it up. Inspect for water intrusion.",
+     "check": "never changes: always 0"
     },
     {
      "name": "LB_Capacity_Empty",
@@ -3332,7 +4446,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "MODEMASK",
-     "comment": ""
+     "comment": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "LB_RefusetoSleep",
@@ -3344,7 +4459,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "MODEMASK",
-     "comment": "00 = reserved 01 = RefuseToSleep 10 = ReadyToSleep 11 = reserved"
+     "comment": "00 = reserved 01 = RefuseToSleep 10 = ReadyToSleep 11 = reserved",
+     "check": "same model: 0 on, 1 just after switch-off"
     }
    ],
    "comment": "Lithium Battery Controller (100ms)",
@@ -3371,7 +4487,22 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Dala: 0x46 when car is turned ON, then goes to 0x86 when you turn the vehicle OFF This message varies in length depending on which remote command that was requested. Possible commands include, Enable climate control, disable climate control, start charging, auto disable climate control, unlock doors and lock doors. See OVMS implementation for more detail"
+     "comment": "Dala: 0x46 when car is turned ON, then goes to 0x86 when you turn the vehicle OFF This message varies in length depending on which remote command that was requested. Possible commands include, Enable climate control, disable climate control, start charging, auto disable climate control, unlock doors and lock doors. See OVMS implementation for more detail",
+     "check": "see CarOff_56E"
+    },
+    {
+     "name": "CarOff_56E",
+     "mux": null,
+     "start": 7,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "car switched off",
+     "check": "confirmed: opposite of 0x60D on",
+     "ours": true
     }
    ],
    "comment": "TCU (100ms) RemoteCommand message Only present on vehicles with TCU (Telematrics Control Unit).This message varies in length depending on which remote command that was requested. Possible commands include, Enable climate control, disable climate control, start charging, auto disable climate control, unlock doors and lock doors. See OVMS implementation for more detail",
@@ -3406,7 +4537,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see ClimateRangeEffect"
     },
     {
      "name": "RangeInstrument",
@@ -3419,7 +4551,7 @@
      "offset": 0.0,
      "unit": "",
      "comment": "OVMS sets nl_range from this with the following formula nl_range = d[1] << 4 | d[2] >> 4; m_range_instrument->SetValue(nl_range / 5, Kilometers); TODO, set bitpos according to OVMS",
-     "check": "plausible: / 10 = km on the dash (OVMS formula), follows the dash %; 8191 = no value"
+     "check": "confirmed: / 10 = km, and it equals gids x 80 Wh x the economy in the same frame; 8191 = no value"
     },
     {
      "name": "Unknown_5A9_3",
@@ -3430,7 +4562,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see EconomyWithoutClimate"
     },
     {
      "name": "Unknown_5A9_4",
@@ -3441,7 +4574,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see EconomyWithoutClimate, EconomyWithClimate"
     },
     {
      "name": "Unknown_5A9_5",
@@ -3452,7 +4586,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see EconomyWithClimate, EconomyNow"
     },
     {
      "name": "Unknown_5A9_6",
@@ -3463,7 +4598,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see EconomyNow"
     },
     {
      "name": "Unknown_5A9_7",
@@ -3474,7 +4610,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "BatteryLevelLessThan2kw_related",
@@ -3485,7 +4622,64 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "plausible: 0 normally, 1 in 0.9 % of samples; 2 = no value yet"
+    },
+    {
+     "name": "ClimateRangeEffect",
+     "mux": null,
+     "start": 7,
+     "len": 8,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": -128,
+     "unit": "km",
+     "comment": "km the range gains or loses by switching the climate: + with the climate off (what switching it on would cost), - with it on (what switching it off would give back)",
+     "check": "confirmed: the range jumps by this much at every climate switch",
+     "ours": true
+    },
+    {
+     "name": "EconomyWithoutClimate",
+     "mux": null,
+     "start": 28,
+     "len": 7,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 0.1,
+     "offset": 0,
+     "unit": "km/kWh",
+     "comment": "economy the car bases its range on, climate not counted",
+     "check": "confirmed: gids x 80 Wh x this = the range on the dash within 0.5 km in 90 % of 631,729 samples",
+     "ours": true
+    },
+    {
+     "name": "EconomyWithClimate",
+     "mux": null,
+     "start": 34,
+     "len": 7,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 0.1,
+     "offset": 0,
+     "unit": "km/kWh",
+     "comment": "the same economy with the climate running",
+     "check": "confirmed the same way, for the range with the climate on",
+     "ours": true
+    },
+    {
+     "name": "EconomyNow",
+     "mux": null,
+     "start": 42,
+     "len": 10,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 0.05,
+     "offset": 0,
+     "unit": "km/kWh",
+     "comment": "economy at this moment; 1022 or more while recovering energy, 0 standing",
+     "check": "confirmed: equals speed / battery power from LBC 21 01 (0.0502 per step, 14,835 samples above 40 km/h)",
+     "ours": true
     }
    ],
    "comment": "Vehicle Control Module (100ms) This message appeared after recall/update in March 2012. Probably VCM to TCU for carwings (engineering data)",
@@ -3537,7 +4731,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see ChargeBars_5B3"
     },
     {
      "name": "BatteryGIDS",
@@ -3562,7 +4757,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "-",
-     "comment": "0-240"
+     "comment": "0-240",
+     "check": "confirmed: the same figure as CapacityBars in 0x5BC, 139-141 = 7 capacity bars"
     },
     {
      "name": "MuxedCapacityAndSOH",
@@ -3574,7 +4770,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Possibly capacity bargraph when D0=FE; SOH otherwise. TODO: Add mux to this message after testing"
+     "comment": "Possibly capacity bargraph when D0=FE; SOH otherwise. TODO: Add mux to this message after testing",
+     "check": "never changes: always 10"
     },
     {
      "name": "FullChargeTime",
@@ -3585,7 +4782,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed as the car's own estimate, minutes to full; 2047 = no value. Equals the 0x5BC times"
     },
     {
      "name": "FullChargeTimeMux",
@@ -3596,7 +4794,22 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: which charger. 1 = 6 kW, 2 = 3 kW, 3 = slowest (3-pin) cable, 0 = the fourth, filled only between 70 and 85 %"
+    },
+    {
+     "name": "ChargeBars_5B3",
+     "mux": null,
+     "start": 25,
+     "len": 8,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 0.05,
+     "offset": 0,
+     "unit": "bars",
+     "comment": "charge bars on the dash x 20 (20 = 1 bar, 240 = 12 bars)",
+     "check": "confirmed: equals ChargeBars in 0x5BC (99.9 %)",
+     "ours": true
     }
    ],
    "comment": "VCM relayed and processed data to instrument cluster",
@@ -3651,7 +4864,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "dash bars",
-     "comment": "Capacity bars"
+     "comment": "Capacity bars",
+     "check": "WRONG PLACE on this car (24 kWh layout): use CapacityBars, all of byte 2"
     },
     {
      "name": "LB_Average_Battery_Temperature",
@@ -3691,7 +4905,7 @@
      "offset": 0.0,
      "unit": "",
      "comment": "FlagLB_CAPSW 0b = Remainig capacity 1b = Full capacity",
-     "check": "WRONG BIT on this car: the switch between now and when new is byte 5 bit 4"
+     "check": "confirmed: 0 = byte 2 holds the charge bars, 1 = the capacity bars. Now and when new (375) is another switch, byte 5 bit 4"
     },
     {
      "name": "LB_Output_Power_Limit_Reason",
@@ -3703,7 +4917,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "Modemask",
-     "comment": "000 = Normal 001 = Capacity Drop 010 = LBC Malfunction 011 = High Temperature 100 = Low Temperature 101 = reserved 110 = reserved 111 = reserved"
+     "comment": "000 = Normal 001 = Capacity Drop 010 = LBC Malfunction 011 = High Temperature 100 = Low Temperature 101 = reserved 110 = reserved 111 = reserved",
+     "check": "plausible: 2 = power limited because the battery is cold: on in 89-100 % of samples with the coldest sensor at 5-11 C, 1-4 % at 20-21 C. The database calls 2 a battery controller fault, which does not fit"
     },
     {
      "name": "LB_Capacity_Bal_Complete_Flag",
@@ -3714,7 +4929,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": "Modemask"
+     "unit": "Modemask",
+     "check": "never changes: always 0"
     },
     {
      "name": "LB_Remain_charge_time_condition",
@@ -3726,7 +4942,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "Modemask",
-     "comment": "Mux for LB_Remain_charge_time 00000b = Quick charge 01001b = Normal Charge 200V SOC100% 01010b = Normal Charge 200V SOC80% 10001b = Normal Charge 100V SOC100% 10010b = Normal Charge 100V SOC80% 11111b = Invalid value"
+     "comment": "Mux for LB_Remain_charge_time 00000b = Quick charge 01001b = Normal Charge 200V SOC100% 01010b = Normal Charge 200V SOC80% 10001b = Normal Charge 100V SOC100% 10010b = Normal Charge 100V SOC80% 11111b = Invalid value",
+     "check": "confirmed: 5 = 6 kW, 8 = 3 kW, 11 = slowest (3-pin) cable; 0, 18, 21 and 24 have no time while driving"
     },
     {
      "name": "LB_Remain_charge_time",
@@ -3738,7 +4955,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "minutes",
-     "comment": "1FFFh is used as \\\"Unavailable value\\\""
+     "comment": "1FFFh is used as \\\"Unavailable value\\\"",
+     "check": "confirmed as the car's own estimate, minutes; 8191 = no value. Equals 0x5B3"
     },
     {
      "name": "LB_Remaining_Charge_Segment",
@@ -3750,7 +4968,36 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "dash bars",
-     "comment": "Charge bars"
+     "comment": "Charge bars",
+     "check": "WRONG PLACE on this car (24 kWh layout): use ChargeBars, all of byte 2"
+    },
+    {
+     "name": "ChargeBars",
+     "mux": "m0",
+     "start": 23,
+     "len": 8,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 0.05,
+     "offset": 0,
+     "unit": "bars",
+     "comment": "charge bars on the dash, when byte 4 bit 0 is 0",
+     "check": "confirmed: 12 steps of about 17 gids each",
+     "ours": true
+    },
+    {
+     "name": "CapacityBars",
+     "mux": "m1",
+     "start": 23,
+     "len": 8,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 0.05,
+     "offset": 0,
+     "unit": "bars",
+     "comment": "capacity bars, when byte 4 bit 0 is 1. 12 bars = new, so raw / 240 = health in steps of 0.4 %",
+     "check": "confirmed: 141 on 11 December and 139 on 31 December = 58 %, next to 59 % health",
+     "ours": true
     }
    ],
    "comment": "Lithium Battery Controller (500ms)",
@@ -3777,7 +5024,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "mux",
-     "comment": "Mux for historical data signals"
+     "comment": "Mux for historical data signals",
+     "check": "confirmed: 1 highest, 2 average, 3 lowest (0 = no data yet)"
     },
     {
      "name": "LB_Heating_Start_Send_Request",
@@ -3789,7 +5037,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "status",
-     "comment": "0->1 Heat start Mail send request"
+     "comment": "0->1 Heat start Mail send request",
+     "check": "never changes: always 0"
     },
     {
      "name": "LB_Heating_Stop_Send_Request",
@@ -3801,7 +5050,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "status",
-     "comment": "0->1 Heat stop Mail send request"
+     "comment": "0->1 Heat stop Mail send request",
+     "check": "never changes: always 0"
     },
     {
      "name": "Batt_Heater_Mail_Send_Request",
@@ -3812,7 +5062,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": "status"
+     "unit": "status",
+     "check": "never changes: always 0"
     },
     {
      "name": "LB_HEATEXIST",
@@ -3824,7 +5075,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "status",
-     "comment": "Specifies if battery pack is equipped with heating elements"
+     "comment": "Specifies if battery pack is equipped with heating elements",
+     "check": "never changes: always 0"
     },
     {
      "name": "LB_NextWakeupTimeForBatterHeater",
@@ -3835,7 +5087,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": "minutes"
+     "unit": "minutes",
+     "check": "never changes: always 31"
     },
     {
      "name": "LB_Diagnosis_Trouble_Code",
@@ -3846,7 +5099,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": "DTC"
+     "unit": "DTC",
+     "check": "never changes: always 0"
     },
     {
      "name": "LB_HistData_HighLow_Volt_Tim_MIN",
@@ -3858,7 +5112,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "times",
-     "comment": "LB_Historical_Data_High_or_Low_Voltage_Times"
+     "comment": "LB_Historical_Data_High_or_Low_Voltage_Times",
+     "check": "never changes: always 0"
     },
     {
      "name": "LB_HistData_HighLow_Volt_Tim_MAX",
@@ -3870,7 +5125,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "times",
-     "comment": "LB_Historical_Data_High_or_Low_Voltage_Times"
+     "comment": "LB_Historical_Data_High_or_Low_Voltage_Times",
+     "check": "never changes: always 0"
     },
     {
      "name": "LB_HistData_HighLow_Volt_Tim_AVG",
@@ -3882,7 +5138,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "times",
-     "comment": "LB_Historical_Data_High_or_Low_Voltage_Times"
+     "comment": "LB_Historical_Data_High_or_Low_Voltage_Times",
+     "check": "never changes: always 0"
     },
     {
      "name": "LB_HistData_Temp_WakeupPhase_MIN",
@@ -3894,7 +5151,8 @@
      "scale": 1.0,
      "offset": -40.0,
      "unit": "degC",
-     "comment": "LB_Historical_Data_Temperature_Wakeup_Phase"
+     "comment": "LB_Historical_Data_Temperature_Wakeup_Phase",
+     "check": "plausible: pack temperature when the controller woke up"
     },
     {
      "name": "LB_HistData_Temp_WakeupPhase_MAX",
@@ -3906,7 +5164,8 @@
      "scale": 1.0,
      "offset": -40.0,
      "unit": "degC",
-     "comment": "LB_Historical_Data_Temperature_Wakeup_Phase"
+     "comment": "LB_Historical_Data_Temperature_Wakeup_Phase",
+     "check": "plausible: pack temperature when the controller woke up"
     },
     {
      "name": "LB_HistData_Temp_WakeupPhase_AVG",
@@ -3918,7 +5177,8 @@
      "scale": 1.0,
      "offset": -40.0,
      "unit": "degC",
-     "comment": "LB_Historical_Data_Temperature_Wakeup_Phase"
+     "comment": "LB_Historical_Data_Temperature_Wakeup_Phase",
+     "check": "plausible: pack temperature when the controller woke up"
     },
     {
      "name": "LB_HistData_Temperature_MIN",
@@ -3929,7 +5189,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": -40.0,
-     "unit": "degC"
+     "unit": "degC",
+     "check": "confirmed: coldest pack sensor, equals LBC 21 04"
     },
     {
      "name": "LB_HistData_Temperature_MAX",
@@ -3941,7 +5202,8 @@
      "scale": 1.0,
      "offset": -40.0,
      "unit": "degC",
-     "comment": "Affects cluster gauge for temperature?"
+     "comment": "Affects cluster gauge for temperature?",
+     "check": "confirmed: warmest pack sensor, equals LBC 21 04. This is the broadcast battery temperature"
     },
     {
      "name": "LB_HistData_Temperature_AVG",
@@ -3952,7 +5214,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": -40.0,
-     "unit": "degC"
+     "unit": "degC",
+     "check": "confirmed: average pack temperature, equals LBC 21 04 within 1 C"
     },
     {
      "name": "LB_HistData_IntegratedCurrentMIN",
@@ -3964,7 +5227,8 @@
      "scale": 0.6,
      "offset": 0.0,
      "unit": "Ah",
-     "comment": "2S LB_Historical_Data_Integrated_Current"
+     "comment": "2S LB_Historical_Data_Integrated_Current",
+     "check": "confirmed: Ah in or out since switch-on, signed (- = used). Follows the added-up current of LBC 21 01 (0.94-1.00 on 12 of 20 trips, same size). It stayed at 0 on the last trip of 31 Dec 2026, so do not rely on it"
     },
     {
      "name": "LB_HistData_IntegratedCurrentMAX",
@@ -3976,7 +5240,8 @@
      "scale": 0.6,
      "offset": 0.0,
      "unit": "Ah",
-     "comment": "2S LB_Historical_Data_Integrated_Current"
+     "comment": "2S LB_Historical_Data_Integrated_Current",
+     "check": "confirmed: Ah in or out since switch-on, signed (- = used). Follows the added-up current of LBC 21 01 (0.94-1.00 on 12 of 20 trips, same size). It stayed at 0 on the last trip of 31 Dec 2026, so do not rely on it"
     },
     {
      "name": "LB_HistData_IntegratedCurrentAVG",
@@ -3988,7 +5253,8 @@
      "scale": 0.6,
      "offset": 0.0,
      "unit": "Ah",
-     "comment": "2S LB_Historical_Data_Integrated_Current"
+     "comment": "2S LB_Historical_Data_Integrated_Current",
+     "check": "confirmed: Ah in or out since switch-on, signed (- = used). Follows the added-up current of LBC 21 01 (0.94-1.00 on 12 of 20 trips, same size). It stayed at 0 on the last trip of 31 Dec 2026, so do not rely on it"
     },
     {
      "name": "LB_HistData_Degr_IntRes_CoeffMIN",
@@ -4000,7 +5266,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "%",
-     "comment": "LB_Historical_Data_Degradation_Internal_Resistance_Coefficient"
+     "comment": "LB_Historical_Data_Degradation_Internal_Resistance_Coefficient",
+     "check": "plausible: same as the MAX copy, Hx"
     },
     {
      "name": "LB_HistData_Degr_IntRes_CoeffMAX",
@@ -4012,7 +5279,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "%",
-     "comment": "LB_Historical_Data_Degradation_Internal_Resistance_Coefficient"
+     "comment": "LB_Historical_Data_Degradation_Internal_Resistance_Coefficient",
+     "check": "plausible: equals Hx of LBC 21 01 rounded (27.4 reads 27, 28 briefly); 69-81 on the healthier 2015 and 2017 cars"
     },
     {
      "name": "LB_HistData_Degr_IntRes_CoeffAVG",
@@ -4024,7 +5292,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "%",
-     "comment": "LB_Historical_Data_Degradation_Internal_Resistance_Coefficient"
+     "comment": "LB_Historical_Data_Degradation_Internal_Resistance_Coefficient",
+     "check": "confirmed: state of health, 59 or 60 %. It moves with the Ah figure of LBC 21 01 (59 below about 47.0 Ah)"
     },
     {
      "name": "LB_HistData_Cell_Voltage_MIN",
@@ -4035,7 +5304,8 @@
      "signed": false,
      "scale": 40.0,
      "offset": 1900.0,
-     "unit": "mV"
+     "unit": "mV",
+     "check": "confirmed: lowest cell within the 40 mV step (median 29 mV off LBC 21 02), slower than the real dip"
     },
     {
      "name": "LB_HistData_Cell_Voltage_MAX",
@@ -4046,7 +5316,9 @@
      "signed": false,
      "scale": 40.0,
      "offset": 1900.0,
-     "unit": "mV"
+     "unit": "mV",
+     "check": "WRONG as highest cell: 1.9-2.2 V, far below every cell. Grows roughly with the spread between cells",
+     "wrong": true
     },
     {
      "name": "LB_HistData_Cell_Voltage_AVG",
@@ -4057,7 +5329,8 @@
      "signed": false,
      "scale": 40.0,
      "offset": 1900.0,
-     "unit": "mV"
+     "unit": "mV",
+     "check": "confirmed: average cell within the 40 mV step (median 17 mV off LBC 21 02)"
     }
    ],
    "comment": "Relayed LBC message from EV-CAN (500ms)",
@@ -4109,7 +5382,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_5C5_5",
@@ -4120,7 +5394,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 12"
     },
     {
      "name": "Unknown_5C5_6",
@@ -4131,7 +5406,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_5C5_7",
@@ -4142,7 +5418,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     }
    ],
    "comment": "Instrument cluster -> BCM / AV / VCM",
@@ -4168,7 +5445,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: copy of 0x5A9 ClimateRangeEffect"
     },
     {
      "name": "Unknown_5E3_1",
@@ -4179,7 +5457,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: copy of 0x5A9 byte 3 (EconomyWithoutClimate)"
     },
     {
      "name": "Unknown_5E3_2",
@@ -4190,7 +5469,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: copy of 0x5A9 byte 4 (both economies)"
     },
     {
      "name": "Unknown_5E3_3",
@@ -4201,7 +5481,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: copy of 0x5A9 byte 5 (EconomyWithClimate)"
     }
    ],
    "comment": "???",
@@ -4226,7 +5507,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: 4 while charging or not ready, 0 when ready to drive"
     },
     {
      "name": "Unknown_5E4_1",
@@ -4237,7 +5519,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_5E4_2",
@@ -4248,7 +5531,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     }
    ],
    "comment": "???",
@@ -4283,7 +5567,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see ChargeRecordNumber"
     },
     {
      "name": "Unknown_5EB_1",
@@ -4294,7 +5579,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see ChargeRecordPart"
     },
     {
      "name": "Unknown_5EB_2",
@@ -4305,7 +5591,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: charge history, month in the high half, charge bars in the low half. Parts 0 (start) and 1 (end) match the recorded charges; parts 2 and 3 are not settled, see the frame note"
     },
     {
      "name": "Unknown_5EB_3",
@@ -4316,7 +5603,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: charge history, day. Parts 0 (start) and 1 (end) match the recorded charges; parts 2 and 3 are not settled, see the frame note"
     },
     {
      "name": "Unknown_5EB_4",
@@ -4327,7 +5615,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: charge history, hour. Parts 0 (start) and 1 (end) match the recorded charges; parts 2 and 3 are not settled, see the frame note"
     },
     {
      "name": "Unknown_5EB_5",
@@ -4338,7 +5627,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: charge history, minute. Parts 0 (start) and 1 (end) match the recorded charges; parts 2 and 3 are not settled, see the frame note"
     },
     {
      "name": "Unknown_5EB_6",
@@ -4349,7 +5639,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: charge history, top 2 of 10 bits: gids at the start or end. Parts 0 (start) and 1 (end) match the recorded charges; parts 2 and 3 are not settled, see the frame note"
     },
     {
      "name": "Unknown_5EB_7",
@@ -4360,7 +5651,36 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: charge history, low 8 bits of the gids. Parts 0 (start) and 1 (end) match the recorded charges; parts 2 and 3 are not settled, see the frame note"
+    },
+    {
+     "name": "ChargeRecordNumber",
+     "mux": null,
+     "start": 7,
+     "len": 3,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "charge history: 1 = latest charge, 2 = the one before",
+     "check": "confirmed: see \"Charge history\" in address-audit.md",
+     "ours": true
+    },
+    {
+     "name": "ChargeRecordPart",
+     "mux": null,
+     "start": 15,
+     "len": 2,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "charge history: 0 start, 1 end, 2 energy, 3 not decoded",
+     "check": "confirmed: see \"Charge history\" in address-audit.md",
+     "ours": true
     }
    ],
    "comment": "Only active when driving",
@@ -4386,7 +5706,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "Increments once a minute?"
+     "comment": "Increments once a minute?",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_5F8_1",
@@ -4397,7 +5718,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_5F8_2",
@@ -4408,7 +5730,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 255"
     },
     {
      "name": "Unknown_5F8_3",
@@ -4419,7 +5742,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 252"
     },
     {
      "name": "Unknown_5F8_4",
@@ -4430,7 +5754,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 28"
     },
     {
      "name": "Unknown_5F8_5",
@@ -4441,7 +5766,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 248"
     },
     {
      "name": "Unknown_5F8_6",
@@ -4452,7 +5778,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 124"
     },
     {
      "name": "Unknown_5F8_7",
@@ -4463,7 +5790,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     }
    ],
    "comment": "???",
@@ -4488,7 +5816,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 255"
     },
     {
      "name": "Unknown_5F9_1",
@@ -4499,7 +5828,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 31"
     },
     {
      "name": "Unknown_5F9_2",
@@ -4510,7 +5840,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 224"
     },
     {
      "name": "Unknown_5F9_3",
@@ -4521,7 +5852,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "SystemTimeMinutes",
@@ -4558,7 +5890,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "plausible: 2 in two of the seven AC charges, but only with the car switched off; stays 0 when charging with the car on. Use 0x510 ChargeMode"
     },
     {
      "name": "Unknown_5F9_7",
@@ -4569,7 +5902,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     }
    ],
    "comment": "???",
@@ -4614,7 +5948,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_603_1",
@@ -4625,7 +5960,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_603_2",
@@ -4636,7 +5972,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_603_3",
@@ -4647,7 +5984,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_603_4",
@@ -4658,7 +5996,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_603_5",
@@ -4669,7 +6008,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_603_6",
@@ -4680,7 +6020,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_603_7",
@@ -4691,7 +6032,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     }
    ],
    "comment": "Wake up message from VCM Noticing this shows up on CARcan right after 68c shows up on EVCan.",
@@ -4716,7 +6058,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_604_1",
@@ -4727,7 +6070,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_604_2",
@@ -4738,7 +6082,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_604_3",
@@ -4749,7 +6094,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_604_4",
@@ -4760,7 +6106,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_604_5",
@@ -4771,7 +6118,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_604_6",
@@ -4782,7 +6130,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     },
     {
      "name": "Unknown_604_7",
@@ -4793,7 +6142,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     }
    ],
    "comment": "???",
@@ -4818,7 +6168,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "not sent: this frame never appears on this car"
     }
    ],
    "comment": "Wake up message",
@@ -4843,7 +6194,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "BCM_ParkingLights",
@@ -4855,7 +6207,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "3 - dim lights 2 - parking lights (first mode on the control)"
+     "comment": "3 - dim lights 2 - parking lights (first mode on the control)",
+     "check": "confirmed: 2 = side lights, 3 = dipped headlights too. Agrees with the lamp commands in 0x625 and with labelled 2015/2017 recordings"
     },
     {
      "name": "BCM_PassengerDoorOpen",
@@ -4867,7 +6220,7 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "check": "fits the recordings: never on while moving; which door is which is from the open database, not tested by hand"
+     "check": "confirmed: front LEFT door, the passenger side here. Same bit for the front left door in labelled 2015/2017 recordings"
     },
     {
      "name": "BCM_DriverDoorOpen",
@@ -4879,7 +6232,7 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "check": "fits the recordings: never on while moving; which door is which is from the open database, not tested by hand"
+     "check": "confirmed: front RIGHT door, the driver here: the first door opened after switch-off 29 of 35 times. Same bit for the front right door in labelled 2015/2017 recordings"
     },
     {
      "name": "BCM_RearLeftDoorOpen",
@@ -4891,7 +6244,7 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "check": "unclear: on in 8 % of samples while moving; needs a test by hand"
+     "check": "same model: a rear door, side not settled (rear right in the 2015 recording, rear left in the 2017 one). 8 % of its open samples here are while moving. Needs a parked test"
     },
     {
      "name": "BCM_RearRightDoorOpen",
@@ -4903,7 +6256,7 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "check": "fits the recordings: never on while moving; which door is which is from the open database, not tested by hand"
+     "check": "same model: a rear door, side not settled (rear left in the 2015 recording, rear right in the 2017 one). Never open while moving. Needs a parked test"
     },
     {
      "name": "BCM_TrunkOpen",
@@ -4916,7 +6269,7 @@
      "offset": 0.0,
      "unit": "",
      "comment": "",
-     "check": "fits the recordings: never on while moving; not tested by hand"
+     "check": "confirmed: boot. Never open while moving; same in labelled 2015/2017 recordings"
     },
     {
      "name": "BCM_FogLights",
@@ -4928,7 +6281,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "1 - fog lights (together with 1-2 bits of the byte #0) TODO: Verify message"
+     "comment": "1 - fog lights (together with 1-2 bits of the byte #0) TODO: Verify message",
+     "check": "confirmed: fog lights asked for; agrees with the lamp command in 0x625. No labelled test"
     },
     {
      "name": "BCM_VehicleState",
@@ -4940,7 +6294,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "Enumeration",
-     "comment": "0 - OFF, 1 - power button is pressed once without brakes. 2 - is sent during the startup sequence before 1 and 3 for 2 seconds 3 - either car is in Ready On mode or the power button is pressed the second time after the mode '1'"
+     "comment": "0 - OFF, 1 - power button is pressed once without brakes. 2 - is sent during the startup sequence before 1 and 3 for 2 seconds 3 - either car is in Ready On mode or the power button is pressed the second time after the mode '1'",
+     "check": "confirmed: 0 off, 1 accessory, 3 on, 2 for a moment while starting. Same in labelled 2015/2017 recordings"
     },
     {
      "name": "BCM_MainBeam",
@@ -4951,7 +6306,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: main beam; agrees with 0x625 in 99.9 % of samples and with the flash-to-pass recordings"
     },
     {
      "name": "Unknown_Bit_1_4",
@@ -4962,7 +6318,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "BCM_LeftTurnSignalFeedback",
@@ -5001,7 +6358,7 @@
      "offset": 0.0,
      "unit": "",
      "comment": "1 - high beam lights (together with 1-2 bits of the byte #0) TODO: Verify this",
-     "check": "always 0 in the recordings"
+     "check": "never changes: always 0 in the recordings"
     },
     {
      "name": "BCM_LeftTurnSignalCommand",
@@ -5014,7 +6371,7 @@
      "offset": 0.0,
      "unit": "On/Off",
      "comment": "Control Value",
-     "check": "always 0 in the recordings, also while indicating"
+     "check": "never changes: always 0 in the recordings, also while indicating"
     },
     {
      "name": "Unknown_60D_3",
@@ -5025,7 +6382,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "same model: a short pulse while the car is starting"
     },
     {
      "name": "Unknown_60D_4",
@@ -5036,7 +6394,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_60D_5",
@@ -5047,7 +6406,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_60D_6",
@@ -5058,7 +6418,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see SideLightsOff"
     },
     {
      "name": "Unknown_60D_7",
@@ -5069,7 +6430,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "BCM_RightTurnSignalCommand",
@@ -5082,7 +6444,7 @@
      "offset": 0.0,
      "unit": "On/Off",
      "comment": "Control Value",
-     "check": "always 0 in the recordings, also while indicating"
+     "check": "never changes: always 0 in the recordings, also while indicating"
     },
     {
      "name": "BCM_DoorLockStatus_DriverDoor",
@@ -5093,7 +6455,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "same model: 1 = locked"
     },
     {
      "name": "BCM_DoorLockStatus_OtherDoors",
@@ -5104,14 +6467,29 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "same model: 1 = locked"
+    },
+    {
+     "name": "SideLightsOff",
+     "mux": null,
+     "start": 54,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "on only while the side lights are off",
+     "check": "plausible: daytime lights? Goes on as the side lights go off. Needs a parked test",
+     "ours": true
     }
    ],
    "comment": "Body control module Most likely, not confirmed Funfact, In the 370z there are lock, door, and headlight statuses in this message",
    "seen_on_this_car": true,
    "warning": true,
-   "this_car": "bytes 0/1 change with the lights (13 Dec 2026)",
-   "status": "seen",
+   "this_car": "doors, lights, indicators, vehicle state confirmed 2 Jan 2027",
+   "status": "confirmed",
    "source": "third_party/leaf_can_bus_messages + this car"
   },
   {
@@ -5130,7 +6508,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see RearDemisterRelay, WiperLowRelay, WiperHighRelay"
     },
     {
      "name": "HeadlightFoglightStatus",
@@ -5142,7 +6521,8 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "comment": "00: Lights off 60: Headlights on 40: Parking Lights on 68:Headlights and fog lights"
+     "comment": "00: Lights off 60: Headlights on 40: Parking Lights on 68:Headlights and fog lights",
+     "check": "confirmed: lamps actually switched on. 0x40 side, 0x20 dipped, 0x10 main beam, 0x08 fog. Dipped goes out while main beam is on"
     },
     {
      "name": "Unknown_625_2",
@@ -5153,7 +6533,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 255"
     },
     {
      "name": "Unknown_625_3",
@@ -5164,7 +6545,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "confirmed: 29 while the car is on (bit 4 equals the ignition bit of 0x216), 13 or 14 while it is going on or off"
     },
     {
      "name": "Unknown_625_4",
@@ -5175,7 +6557,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 32"
     },
     {
      "name": "Unknown_625_5",
@@ -5186,13 +6569,112 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
+    },
+    {
+     "name": "RearDemisterRelay",
+     "mux": null,
+     "start": 0,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "rear demister relay. Nissan: RearDefrostStatus",
+     "check": "confirmed: same as 0x35D",
+     "ours": true
+    },
+    {
+     "name": "WiperLowRelay",
+     "mux": null,
+     "start": 2,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "front wiper running, low speed",
+     "check": "confirmed: follows the wiper request in 0x35D",
+     "ours": true
+    },
+    {
+     "name": "WiperHighRelay",
+     "mux": null,
+     "start": 3,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "front wiper running, high speed",
+     "check": "confirmed: only with the high-speed request in 0x35D",
+     "ours": true
+    },
+    {
+     "name": "SideLights",
+     "mux": null,
+     "start": 14,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "side lights on",
+     "check": "confirmed: agrees with 0x60D",
+     "ours": true
+    },
+    {
+     "name": "DippedBeam",
+     "mux": null,
+     "start": 13,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "dipped headlights on. Nissan: LowBeamStatus",
+     "check": "confirmed: agrees with 0x60D and with a 2017 light-switch recording",
+     "ours": true
+    },
+    {
+     "name": "MainBeam",
+     "mux": null,
+     "start": 12,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "main beam on. Nissan: HighBeamStatus",
+     "check": "confirmed: agrees with 0x60D and with flash-to-pass recordings",
+     "ours": true
+    },
+    {
+     "name": "FogLights",
+     "mux": null,
+     "start": 11,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "fog lights on",
+     "check": "confirmed: agrees with 0x60D",
+     "ours": true
     }
    ],
    "comment": "USM",
    "seen_on_this_car": true,
    "warning": true,
-   "this_car": "byte 1: 0x00 off, 0x40 parking, 0x50 dipped, 0x60 full beam; confirmed 13 Dec 2026",
+   "this_car": "byte 1: 0x40 side, 0x20 dipped, 0x10 main beam, 0x08 fog; corrected 2 Jan 2027 (main and dipped were swapped)",
    "status": "confirmed",
    "source": "third_party/leaf_can_bus_messages + this car"
   },
@@ -5238,7 +6720,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "see Supply12V_6F6"
     },
     {
      "name": "Unknown_6F6_1",
@@ -5249,7 +6732,8 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
     },
     {
      "name": "Unknown_6F6_2",
@@ -5260,7 +6744,22 @@
      "signed": false,
      "scale": 1.0,
      "offset": 0.0,
-     "unit": ""
+     "unit": "",
+     "check": "never changes: always 0"
+    },
+    {
+     "name": "Supply12V_6F6",
+     "mux": null,
+     "start": 7,
+     "len": 8,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 0.1,
+     "offset": 0.136,
+     "unit": "V",
+     "comment": "12 V supply as one unit sees it",
+     "check": "confirmed: 0.996 with the battery controller's 12 V",
+     "ours": true
     }
    ],
    "comment": "???",
@@ -5268,279 +6767,6 @@
    "warning": false,
    "status": "seen, not decoded",
    "source": "third_party/leaf_can_bus_messages + this car"
-  },
-  {
-   "id": "0xC0000000",
-   "name": "VECTOR__INDEPENDENT_SIG_MSG",
-   "dlc": 0,
-   "sender": "Vector__XXX",
-   "bus": "Car-CAN (AZE0 database)",
-   "signals": [
-    {
-     "name": "Unknown_176_4",
-     "mux": null,
-     "start": 32,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "NewSignal_0024",
-     "mux": null,
-     "start": 32,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "Unknown_215_6",
-     "mux": null,
-     "start": 0,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "NewSignal_0047",
-     "mux": null,
-     "start": 0,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "BCM_RearRightDoorOpene111d",
-     "mux": null,
-     "start": 1,
-     "len": 1,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "NewSignal_0089",
-     "mux": null,
-     "start": 9,
-     "len": 1,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "Unknown_55A_0",
-     "mux": null,
-     "start": 0,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "RawTemperature2",
-     "mux": null,
-     "start": 55,
-     "len": 16,
-     "byte_order": "motorola",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "GIDStoClusterMaybe",
-     "mux": null,
-     "start": 8,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": "",
-     "comment": "Seems to *somewhat* follow GIDs"
-    },
-    {
-     "name": "InverterVehicleSpeedSignal",
-     "mux": null,
-     "start": 0,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": "",
-     "comment": "???scalar of 0.0725 seems to translate roughly to mph; absolute (always positive)"
-    },
-    {
-     "name": "MotorVoltageSignal",
-     "mux": null,
-     "start": 8,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": "",
-     "comment": "???might be motor volts instead of speed Should this message be connected with the first?"
-    },
-    {
-     "name": "InverterVehicleSpeedSignal2",
-     "mux": null,
-     "start": 16,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": "",
-     "comment": "???scalar of .0091 seems to translate roughly to mph; always positive"
-    },
-    {
-     "name": "MotorVoltageSignal2",
-     "mux": null,
-     "start": 24,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": "",
-     "comment": "??might be motor volts instead of speed Should this message be connected to the above?"
-    },
-    {
-     "name": "Unknown_551_5",
-     "mux": null,
-     "start": 40,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "Unknown_50A_0",
-     "mux": null,
-     "start": 0,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": "",
-     "comment": "04,84,85"
-    },
-    {
-     "name": "Unknown_50A_1",
-     "mux": null,
-     "start": 8,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": "",
-     "comment": "02,13,33,40,42,53,72,73"
-    },
-    {
-     "name": "Unknown_50D_2",
-     "mux": null,
-     "start": 16,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "Unknown_50D_5",
-     "mux": null,
-     "start": 40,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "Unknown_5B3_2",
-     "mux": null,
-     "start": 16,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "Unknown_5B3_3",
-     "mux": null,
-     "start": 24,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "Unknown_5B3_6",
-     "mux": null,
-     "start": 48,
-     "len": 3,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "Unknown_510_1",
-     "mux": null,
-     "start": 8,
-     "len": 8,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    },
-    {
-     "name": "Unknown_245_1",
-     "mux": null,
-     "start": 8,
-     "len": 4,
-     "byte_order": "intel",
-     "signed": false,
-     "scale": 1.0,
-     "offset": 0.0,
-     "unit": ""
-    }
-   ],
-   "seen_on_this_car": false,
-   "warning": false,
-   "status": "database only",
-   "source": "third_party/leaf_can_bus_messages"
   }
  ],
  "ev_can_only": [

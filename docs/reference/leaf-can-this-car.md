@@ -1,6 +1,6 @@
 # CAN signals on this car (Car-CAN via OBD pins 6/14)
 
-**Checked again on 1 January 2027: [address-audit.md](address-audit.md) has the evidence.** The car
+**Every signal and how sure we are: [signal-status.md](signal-status.md). The evidence: [address-audit.md](address-audit.md).** The car
 is a 2016 AZE0 with a 30 kWh battery, not a 2010 as first noted. The logger and the database use the
 formulas below since that day; before it, battery current and climate power were wrong.
 
@@ -19,11 +19,16 @@ Formulas use the byte numbering of the raw frame (byte 0 = first). Decoders: `fi
 | 0x385 | Tyre positions | **byte 3 = front left** (confirmed 18 Dec 2026: the car's own warning screen showed the front-left tyre while byte 3 was the low one). The database labels byte 3 "TirePressure2, FR?", so **its guess is wrong for this car**. Bytes 2, 4, 5: positions not confirmed | |
 | 0x385 | TPMS warning flags | byte 0 went 0x0C → 0x1C and byte 1 0x00 → 0x04 when the low-pressure light came on | Seen 17 Dec 2026; exact bit meaning not decoded |
 | 0x510 | **Climate power** (heater + air con, high-voltage side) | **(byte 3 >> 1) & 0x3F × 0.25 kW** | Confirmed 1 Jan 2027 against the VCM (22 11 51). Byte 3 & 0x7F × 0.25, used before, reads double. Full heat is about 3 kW; the battery supplies about 20 % more than this figure |
-| 0x510 | Aux / motor energy counters | per DBC (`IntegratedPowerConsumptionAux`, `...Motor`) | Not yet used |
+| 0x510 | **Energy counters** | motor: byte 0, 0.25 Wh per count, drive only; climate and other loads 0.02 Wh per count. They wrap, so add up the steps | Confirmed 2 Jan 2027: over 19 trips their sum is 1.003 x the battery's energy |
+| 0x292 | **Forward acceleration** (and so road slope) | ((byte 0 << 4) \| (byte 1 >> 4)) x 0.01 - 20.28 = m/s²; minus the change of speed, / 9.81 = slope | Confirmed 2 Jan 2027: 0.95 against speed change; slope 0.92 against GPS climb |
+| 0x355 | Speed shown on the dash | bytes 2-3 / 100 = km/h | Confirmed 2 Jan 2027: 1.12 x the real speed (80 shown = 71 real) |
+| 0x5A9 | **Range on the dash and how the car works it out** | see [address-audit.md](address-audit.md) | Confirmed 2 Jan 2027: range = gids x 80 Wh x economy |
+| 0x5C0 | Battery temperature | byte 2 >> 1, - 40 = °C; byte 0 >> 6: 1 warmest, 2 average, 3 coldest sensor | Confirmed 2 Jan 2027: same as LBC 21 04 |
+| 0x509 | The car's clock | hours byte 1 >> 3, minutes byte 3 >> 2, seconds byte 2 >> 2 | Confirmed 2 Jan 2027: 1.6 s behind GPS |
 | 0x54B | Climate status | byte 1 = 0x08 → climate off; other values = on (fan speed, vent mode also in this frame per DBC) | Confirmed 12–13 Dec 2026 (on/off times matched the driver's notes) |
-| 0x54A | Climate set temperature etc. | see DBC | Not decoded |
-| 0x625 | **Lights** | byte 1: 0x00 off, 0x40 parking, 0x50 dipped, 0x60 full beam | **Confirmed 13 Dec 2026** (light switch cycled every ~2 s) |
-| 0x60D | Body control: lights, indicators | byte 0/1 bits change with the lights | Changes seen with the light test; per-bit meaning per DBC (`BCM_*`), not checked |
+| 0x54A | Climate set temperature | byte 4 x 0.5 = °C, 0 = climate off | Plausible, needs a parked test |
+| 0x625 | **Lights** | byte 1, added up: 0x40 side, 0x20 dipped, 0x10 main beam, 0x08 fog | Confirmed 2 Jan 2027. Until then dipped (0x60) and main beam (0x50) were swapped here |
+| 0x60D | Doors, locks, lights, indicators, key position | see [signal-status.md](signal-status.md) | Confirmed 2 Jan 2027, except which rear door is which side |
 | 0x55B | Battery SOC (the car's own) | ((byte 0 << 2) \| (byte 1 >> 6)) / 10 = % | **Confirmed 1 Jan 2027**: same as the battery controller's SOC. The dash % is lower |
 | 0x5BC | GIDs (energy left, 80 Wh each) | (byte 0 << 2) \| (byte 1 >> 6), **only when byte 5 bit 4 = 0** | **Confirmed 1 Jan 2027**: same as 0x5B3. When byte 5 bit 4 = 1 it is the size when new, always 375 |
 | 0x5B3 | GIDs, state of health | ((byte 4 & 3) << 8) \| byte 5; byte 1 >> 1 = % | **Confirmed 1 Jan 2027**: health 59 % |
@@ -62,9 +67,9 @@ Group 2 = 96 cell voltages (2 bytes each, mV). Group 4 = pack temperatures. Grou
 ## Not available on this cable
 
 - **Seat heaters, radio:** nothing on Car-CAN (tested 13 Dec 2026, each switched on and off).
-- **Rear window demister:** no signal found (13 Dec 2026). The database puts it in 0x50A / 0x54C, but nothing
-  changed when it was switched; what we first took for it was the full-beam signal.
 - **Separate heater and air-con power, fan voltage** (0x54F, 0x54C) and the **100 Hz battery broadcasts**
   (0x1DB current/voltage, 0x1DC) are on **EV-CAN** (OBD pins 12/13), which the CAB-10087 cable doesn't wire.
 - Individual 12 V loads (lights, wipers, radio, demister): only as one total, from the LBC battery power minus
-  motor and climate, while parked, or the VCM's own estimate (22 11 52).
+  motor and climate, while parked, or the VCM's own estimate (22 11 52, and 0x510 byte 4 >> 3 x 0.1 kW).
+
+The rear window demister was listed here as not found. It is there: 0x35D, 0x625 byte 0 bit 0 and 0x50A.
