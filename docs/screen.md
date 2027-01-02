@@ -10,9 +10,9 @@ be compared with the dash. The sums use the real speed (`0x284`). Distances are 
 
 | Page | Shows |
 |---|---|
-| Power | kW for driving now and on average (green = charging back), all heating together (cabin heater, rear window demister) now and on average, distance left |
-| Range | Likely distance left at this speed and heater, and what slower, faster or no heater would give |
-| Speed | Distance left at the speed of the last few seconds, and a curve of kWh per 100 km against speed on a flat road with the present heater; dashed above 100, where there are few recordings |
+| Range | The main page: km left carrying on like this, km left at a gentle steady speed (60 on the dash, or 50 or 40 when already slower) without heating, kWh used this trip, kWh per 100 km, and the curve of kWh per 100 km against speed with both speeds marked; dashed above 100, where there are few recordings |
+| Power | kW for driving now and on average (green = charging back), all heating together (cabin heater, rear window demister) now and on average, km left |
+| Heat | Average heating, share of the time on, times it came on, km gained without it, a bar for each half minute; how hard this drive is against the earlier ones |
 | Pace | Best speed for this slope, with the furthest-going and quickest speeds |
 | Trip | km, Wh per km, where the energy went, energy won back, use of each kilometre |
 | Battery | Weakest cell under load, the power to stay under, usable kWh, charge, capacity |
@@ -25,14 +25,12 @@ Code: `firmware/leaf_range.h` (plain C++). Checked on the drives of 12-31 Decemb
 - **Power** is measured: battery power (every second) less heater (`0x510` x 1.2) and the other loads.
 - **Heating** is the climate figure plus the demister's share of the 12 V loads (about 0.35 kW, from 3 half-minutes of
   recordings). Seat warmers: no signal known, still counted as "other" until a parked test shows them.
-- **Distance left** is an estimate. On 12 drives of 10 km and more it was right on average, typically 24 % off, and 8
-  in 10 checks fell between 0.70 and 1.87 x what the drive really gave. On 31 December it was 2.7 x too high early
-  in the drive: the weak cell only shows under load. It is the plain best estimate, with no safety
-  margin: the driver adds their own (Guillaume, 2 January 2027). For comparison, the dash counts 80 Wh per gid; this car has
-  given about 50 on longer drives (136 to 15 gids lasted 37 km on 12 December).
-- **Energy per km** ahead was typically 16 % off. Above 90 km/h it is an extrapolation.
-- **The curve** is the steady-speed fit of `docs/reference/slope-speed.md` times how this drive has compared with it over
-  the last 8 km or so, plus the heater and other loads (with as many stops as over the last km). It is for a flat road.
+- **Distance left** is the plain best estimate, with no safety margin: the driver adds their own (Guillaume, 2 January
+  2027). Formula and constants: `firmware/range_formula.h`, explained in `docs/reference/range-formula.md`, fixed in the
+  firmware and reviewed about once a week against new drives. Typical miss 16 % on the recorded drives, against 72 % for
+  the dash's own range. It doesn't foresee the weak cell giving in: on 31 December the turtle lamp came on with about 40 km
+  showing. The amber warning and "Stay under" are for that.
+- **The curve** is the same formula's steady-speed part, with the heating of the last 10 minutes.
 - **Quickest speed** assumes 20 kW charging. No powerful fast charge is recorded yet. At 4 kW it would be about 65 km/h (real).
 - **Slope** is from the car's acceleration sensor (`0x292`) less the change of speed, with its zero corrected by GPS
   height; `docs/reference/slope-speed.md` has the tests.
@@ -44,6 +42,7 @@ Code: `firmware/leaf_range.h` (plain C++). Checked on the drives of 12-31 Decemb
 
 - `leaf_ui.h` the pages, `leaf_gfx.h` the drawing, `leaf_art.h` letters and logo (`tools/gen_screen_art.py`),
   `leaf_screen.h` film, touch and sending pictures to the screen. `tools/render_screens.sh` draws the pages on a PC.
+- The film is decoded by Espressif's `esp_new_jpeg` (the decoder in the chip's ROM managed only 9-13 pictures a second).
 - The film is `firmware/components/leaf_film/serendipity.bin`, 160 JPEGs at 20 a second (1.5 MB). To make it again
   (`npm pack three@0.170.0`, unpacked in THREE):
   `python3 tools/splash/shapes.py OUT/shapes.json; node tools/splash/film.js OUT THREE 20 3; python3 tools/splash/pack.py OUT 3 20 firmware/components/leaf_film/serendipity.bin`

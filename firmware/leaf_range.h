@@ -8,57 +8,47 @@
 //                 (0x510 energy counter; 0.35 kW if missing)
 //   driving     = whole-car battery power - auxiliaries (negative = regenerating)
 //
-// Distance left = energy left / energy per km, "if you carry on at this speed with this heater":
-//   energy per km  road load F + K v^2 + R / v (steady driving on the flat, docs/reference/slope-speed.md) at the speed
-//                  of the last kilometre or so, times how this drive has compared with that formula over the last ~8 km (wind, wet, tyres, style), plus auxiliaries / average speed.
-//   energy left    the car's gids down to RESERVE_GIDS, times the Wh each gid has really given. Nominally a gid is
-//                  80 Wh, but cell 18 sags under load and the car then takes gids away: nonstop drives of 10 km and
-//                  more gave 26 to 84 Wh (Dec 2026). It starts at PRIOR_WH and learns during the drive. The state of
-//                  charge is not used: it doesn't see the weak cell.
+// Distance left: range_formula.h, a fixed formula with constants found from the recorded drives
+// (docs/reference/range-formula.md, reviewed about once a week). No safety margin.
 #pragma once
 #include <cmath>
 #include <cstdint>
+#include "range_formula.h"
 
 namespace leaf_range {
 
 static const float CLIMATE_X = 1.2f, OTHER_KW = 0.35f, DEMIST_KW = 0.35f;
 static const float ROAD_F = 80.4f, ROAD_K = 0.0105f, ROAD_R = 150;   // Wh/km; K per (km/h)^2; R in W
-static const float PRIOR_WH = 50, PRIOR_GIDS = 15;         // Wh per gid before this drive has shown its own
-static const float WH_MIN = 20, WH_MAX = 80;
-static const float RESERVE_GIDS = 5;                       // the last few a Leaf can't use; no safety margin in here
-static const float STYLE_PRIOR_KM = 2, STYLE_START = 1.1f, STYLE_KM = 8, WH_KM = 15, SPEED_KM = 0.7f;
+static const float STYLE_PRIOR_KM = 2, STYLE_START = 1.1f, STYLE_KM = 8, SPEED_KM = 0.7f;
 static const float WEAK_CELL_MV = 3000;                    // a cell under this while driving: warn
 
 struct In {
   float v_kmh, batt_kw, motor_kw, climate_kw, other_kw;    // NaN = unknown (batt_kw: NaN when stale)
-  float gids, cell_min_mv;
+  float gids, cell_min_mv, soc;
   bool demist = false;                                     // rear window demister on
 };
 
 struct Est {
   // results
   float drive_kw = NAN, climate_kw = NAN /* all heating */, other_kw = NAN, aux_kw = NAN, batt_kw = NAN;
-  float speed = NAN, wh_km = NAN, wh_gid = PRIOR_WH, style = STYLE_START, km = NAN;
-  float pace = NAN, km_pace = NAN;           // speed of the last few seconds (the last km when standing), km left at it
+  float speed = NAN, style = STYLE_START;    // speed: the last km. style: driving energy against the formula, last 8 km
+  float pace = NAN;                          // speed of the last few seconds (the last km when standing)
+  float gids = NAN, km = NAN;                // km left carrying on like this
+  range_formula::Range left;
   bool weak = false;
   // state
   float d_ = 0, dv_ = 0, t_ = 0;             // recent distance (km), distance x speed, hours
   float e_act_ = 0, e_mod_ = 0;              // Wh, driving: real and formula
-  float wh_ = 0, dg_ = 0, g_last_ = NAN;     // Wh taken and gids lost in this drive
-  float km_slow_ = NAN, pace_ = NAN;
+  float pace_ = NAN;
   int weak_s_ = 0;
 
   void reset() { *this = Est(); }
 
   static float road(float v) { return ROAD_F + ROAD_K * v * v + ROAD_R / fmaxf(v, 10); }
 
-  // Wh per km at another speed, flat road, with as many stops as over the last km
-  float wh_at(float v, bool heater = true) const {
-    const float moving = d_ > 0.2f && t_ > 0 && speed > 1 ? fminf(1, d_ / t_ / speed) : 1;
-    const float other = std::isnan(other_kw) ? OTHER_KW : other_kw, aux = heater && !std::isnan(aux_kw) ? aux_kw : other;
-    return style * road(v) + aux * 1000 / fmaxf(15.0f, v * moving);
-  }
-  float km_at(float v, bool heater = true) const { return km * wh_km / wh_at(v, heater); }   // NaN until km is known
+  // at a steady speed (real km/h), with the heating of the last 10 minutes or without
+  float km_at(float v, bool heat = true) const { return left.km_steady(fmaxf(15, v), heat); }
+  float wh_at(float v) const { return left.wh_km_steady(fmaxf(15, v), left.heat); }
 
   // once a second (dt in seconds)
   void step(const In &in, float dt) {
@@ -89,6 +79,9 @@ struct Est {
     else if (weak_s_ > 0) weak_s_--;
     weak = weak_s_ > 0;
 
+    if (!std::isnan(in.gids)) gids = in.gids;
+    left.step(in.v_kmh, batt_kw, in.climate_kw, in.other_kw, in.soc, dt);
+    km = left.km_this_way();
     if (std::isnan(in.v_kmh)) return;
     const float h = dt / 3600, dx = in.v_kmh * h;
     auto fade = [&](float km) { return expf(-dx / km); };
@@ -99,34 +92,11 @@ struct Est {
       e_act_ = e_act_ * f + drive_kw * h * 1000;
       e_mod_ = e_mod_ * f + road(in.v_kmh) * dx;
     }
-    if (!std::isnan(batt_kw)) {
-      f = fade(WH_KM);
-      wh_ = wh_ * f + batt_kw * h * 1000;
-      dg_ *= f;
-    }
-    if (!std::isnan(in.gids)) {
-      if (!std::isnan(g_last_)) {
-        if (fabsf(in.gids - g_last_) < 20) dg_ += g_last_ - in.gids;
-        else { wh_ = 0; dg_ = 0; }           // a jump: charged or restarted, not driving
-      }
-      g_last_ = in.gids;
-    }
     style = (e_act_ + STYLE_START * STYLE_PRIOR_KM * road(50)) / (e_mod_ + STYLE_PRIOR_KM * road(50));
     style = fminf(1.8f, fmaxf(0.6f, style));
-    float den = PRIOR_GIDS + dg_;
-    wh_gid = den < 5 ? WH_MAX : (PRIOR_GIDS * PRIOR_WH + wh_) / den;
-    wh_gid = fminf(WH_MAX, fmaxf(WH_MIN, wh_gid));
-
     pace_ = std::isnan(pace_) ? in.v_kmh : pace_ + (in.v_kmh - pace_) * fminf(1.0f, dt / 4);
-    if (d_ < 0.2f || std::isnan(g_last_)) { km = km_pace = NAN; pace = pace_; return; }   // needs a couple of hundred metres
-    speed = dv_ / d_;
-    float mean = fmaxf(15.0f, d_ / t_);      // stops included: a heater costs more per km in traffic
-    wh_km = style * road(speed) + aux_kw * 1000 / mean;
-    float now = fmaxf(0.0f, g_last_ - RESERVE_GIDS) * wh_gid / wh_km;
-    km_slow_ = std::isnan(km_slow_) ? now : km_slow_ + (now - km_slow_) * fminf(1.0f, dt / 15);
-    km = km_slow_;
-    pace = in.v_kmh > 15 && pace_ > 15 ? pace_ : speed;
-    km_pace = km_at(pace);
+    if (d_ > 0.2f) speed = dv_ / d_;
+    pace = (in.v_kmh > 15 && pace_ > 15) || std::isnan(speed) ? pace_ : speed;
   }
 };
 
@@ -137,6 +107,11 @@ struct Trip {
   float drive_kwh = 0, heat_kwh = 0, other_kwh = 0, regen_kwh = 0;   // drive: net of what braking gave back
   float bars[BARS];                                        // Wh/km of each of the last kilometres, newest last
   int n_bars = 0;
+  static const int HEATS = 92;
+  float heat[HEATS];                                       // heating kW, half a minute each, newest last
+  int n_heat = 0, cycles = 0;                              // cycles: times the heating came on
+  float heat_h = 0, hs_ = 0, ht_ = 0;                      // hours with it on
+  bool heat_on = false;
   float bar_km_ = 0, bar_wh_ = 0;
 
   void step(const Est &e, float v_kmh, float dt) {
@@ -147,7 +122,18 @@ struct Trip {
     if (std::isnan(e.batt_kw)) return;
     drive_kwh += e.drive_kw * h;
     if (e.drive_kw < 0) regen_kwh -= e.drive_kw * h;
-    if (!std::isnan(e.climate_kw)) heat_kwh += e.climate_kw * h;
+    if (!std::isnan(e.climate_kw)) {
+      heat_kwh += e.climate_kw * h;
+      if (!heat_on && e.climate_kw > .4f) { heat_on = true; cycles++; }
+      else if (heat_on && e.climate_kw < .15f) heat_on = false;
+      if (heat_on) heat_h += h;
+      hs_ += e.climate_kw * dt; ht_ += dt;
+      if (ht_ >= 30) {
+        if (n_heat == HEATS) { for (int i = 1; i < HEATS; i++) heat[i - 1] = heat[i]; n_heat--; }
+        heat[n_heat++] = hs_ / ht_;
+        hs_ = ht_ = 0;
+      }
+    }
     other_kwh += e.other_kw * h;
     bar_km_ += dx;
     bar_wh_ += e.batt_kw * h * 1000;
@@ -241,7 +227,7 @@ static const float LOW_GIDS = 80, LOW_GIDS_KW = 20;
 
 static Advice advise(const Est &e, float slope, float cap_kw) {
   Advice a;
-  if (e.g_last_ < LOW_GIDS) cap_kw = std::isnan(cap_kw) ? LOW_GIDS_KW : fminf(cap_kw, LOW_GIDS_KW);
+  if (e.gids < LOW_GIDS) cap_kw = std::isnan(cap_kw) ? LOW_GIDS_KW : fminf(cap_kw, LOW_GIDS_KW);
   const float aux_w = std::isnan(e.aux_kw) ? OTHER_KW * 1000 : e.aux_kw * 1000;
   a.cap_kw = cap_kw;
   a.quick = fminf(120.0f, cbrtf((CHARGE_KW * 1000 + aux_w + ROAD_R * e.style) / (2 * ROAD_K * e.style)));

@@ -8,13 +8,13 @@
 //
 // Everything is drawn into memory (PSRAM) and only the 8-row strips that changed go to the screen, because the SD
 // card shares its wires. The film (firmware/components/leaf_film) is decoded a few pictures ahead by a task of its
-// own on core 0 with the JPEG decoder in the chip's ROM. It keeps to the clock: if decoding or the card is slow,
+// own on core 0 with Espressif's esp_new_jpeg. It keeps to the clock: if decoding or the card is slow,
 // pictures are left out and it still ends on time.
 #pragma once
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
-#include "esp32s3/rom/tjpgd.h"
+#include "esp_jpeg_dec.h"
 #include "esp_heap_caps.h"
 #include "nvs.h"
 #include "esphome/components/display/display.h"
@@ -41,11 +41,11 @@ static uint16_t *canvas_ = nullptr, *shown_ = nullptr;   // being drawn / what t
 static uint16_t *strip_ = nullptr;                       // internal RAM, for the SPI transfer
 static bool ready_ = false, all_ = true;                 // all_: send every strip
 static leaf_ui::Model model;
-static uint8_t page_ = leaf_ui::POWER;
+static uint8_t page_ = leaf_ui::RANGE;
 static uint32_t page_ms_ = 0, draw_ms_ = 0, hint_until_ = 0;
 static int slide_ = 0;                                   // steps left of the slide to a new page
 static bool back_ = false;                               // sliding to the page before: it comes in from the left
-static uint8_t after_film_ = leaf_ui::POWER;
+static uint8_t after_film_ = leaf_ui::RANGE;
 
 static void send_(int y, const uint16_t *src) {          // one strip
   for (int i = 0; i < W * STRIP; i++) strip_[i] = __builtin_bswap16(src[i]);
@@ -88,30 +88,16 @@ static volatile int film_now_ = -1;                      // picture the clock is
 static uint32_t film_ms_ = 0, film_asked_ = 0;
 static int film_frames_ = 0, film_fps_ = 20, film_drawn_ = 0;
 
-struct Feed { const uint8_t *p, *end; uint16_t *out; };
-static UINT feed_in_(JDEC *j, BYTE *buf, UINT n) {
-  Feed *f = (Feed *) j->device;
-  UINT left = f->end - f->p;
-  if (n > left) n = left;
-  if (buf != nullptr) memcpy(buf, f->p, n);
-  f->p += n;
-  return n;
-}
-static UINT feed_out_(JDEC *j, void *bitmap, JRECT *r) {
-  Feed *f = (Feed *) j->device;
-  const uint8_t *s = (const uint8_t *) bitmap;
-  for (int y = r->top; y <= r->bottom; y++)
-    for (int x = r->left; x <= r->right; x++, s += 3)
-      if (x < W && y < H) f->out[y * W + x] = leaf_gfx::to565({s[0], s[1], s[2]});
-  return 1;
-}
 static uint32_t film_at_(int i) { uint32_t v; memcpy(&v, leaf_film_start + 8 + 4 * i, 4); return v; }
 
 static void film_task_(void *) {
-  static uint8_t pool[3600] __attribute__((aligned(4)));
+  jpeg_dec_config_t cfg = DEFAULT_JPEG_DEC_CONFIG();
+  cfg.output_type = JPEG_PIXEL_FORMAT_RGB565_LE;
+  jpeg_dec_handle_t dec = nullptr;
   for (;;) {
     if (!film_start_) { film_idle_ = true; vTaskDelay(pdMS_TO_TICKS(20)); continue; }
     film_idle_ = false;
+    if (dec == nullptr && jpeg_dec_open(&cfg, &dec) != JPEG_ERR_OK) { dec = nullptr; film_start_ = false; continue; }
     int next = 0;
     while (film_start_ && next < film_frames_) {
       if (next <= film_now_) next = film_now_ + 1;       // behind: leave pictures out
@@ -119,9 +105,13 @@ static void film_task_(void *) {
       Slot *s = nullptr;
       for (auto &k : slots_) if (!k.full) { s = &k; break; }
       if (s == nullptr) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
-      JDEC jd;
-      Feed f{leaf_film_start + film_at_(next), leaf_film_start + film_at_(next + 1), s->px};
-      if (jd_prepare(&jd, feed_in_, pool, sizeof(pool), &f) == JDR_OK && jd_decomp(&jd, feed_out_, 0) == JDR_OK) {
+      jpeg_dec_io_t io = {};
+      jpeg_dec_header_info_t info = {};
+      io.inbuf = (uint8_t *) leaf_film_start + film_at_(next);
+      io.inbuf_len = film_at_(next + 1) - film_at_(next);
+      io.outbuf = (uint8_t *) s->px;
+      if (jpeg_dec_parse_header(dec, &io, &info) == JPEG_ERR_OK && info.width == W && info.height == H &&
+          jpeg_dec_process(dec, &io) == JPEG_ERR_OK) {
         s->frame = next;
         __sync_synchronize();
         s->full = true;
@@ -130,6 +120,8 @@ static void film_task_(void *) {
       vTaskDelay(1);
     }
     while (film_start_) vTaskDelay(pdMS_TO_TICKS(20));   // wait until it has been shown
+    jpeg_dec_close(dec);                                 // 10 KB
+    dec = nullptr;
   }
 }
 
@@ -169,8 +161,10 @@ static void film_tick_(uint32_t now) {
   Slot *best = nullptr;
   for (auto &k : slots_) if (k.full && k.frame <= at && (best == nullptr || k.frame > best->frame)) best = &k;
   if (best == nullptr || !leaf_log::screen_try()) return;
+  const uint32_t t0 = esphome::millis();
   push_(best->px);
   leaf_log::screen_done();
+  leaf_status::push_ms = (int) (esphome::millis() - t0);
   film_drawn_++;
   int f = best->frame;
   for (auto &k : slots_) if (k.full && k.frame <= f) k.full = false;
@@ -196,9 +190,9 @@ static void cycle_(bool on) {
   if (nvs_open("screen", NVS_READWRITE, &h) == ESP_OK) { nvs_set_u8(h, "cycle", on); nvs_commit(h); nvs_close(h); }
 }
 static void next_() {
-  if (film_on_) film_end_(leaf_ui::POWER);
+  if (film_on_) film_end_(leaf_ui::RANGE);
   else if (page_ + 1 < leaf_ui::N_PAGES) go_(page_ + 1, true);
-  else if (!film_play_(leaf_ui::POWER)) go_(leaf_ui::POWER, true);
+  else if (!film_play_(leaf_ui::RANGE)) go_(leaf_ui::RANGE, true);
 }
 static void before_() {
   if (film_on_) film_end_(leaf_ui::N_PAGES - 1);
@@ -267,7 +261,7 @@ static void tick() {
     leaf_log::screen_done();
     return;
   }
-  if (draw_ms_ != 0 && now - draw_ms_ < (page_ == leaf_ui::POWER ? 125u : 330u)) return;
+  if (draw_ms_ != 0 && now - draw_ms_ < (page_ == leaf_ui::POWER /* the gauge moves */ ? 125u : 330u)) return;
   if (!leaf_log::screen_try()) return;
   draw_ms_ = now;
   leaf_ui::draw(model, (leaf_ui::Page) page_);
@@ -296,7 +290,8 @@ static void second() {
   const bool cell_ok = leaf_log::cell_min_ms != 0 && now - leaf_log::cell_min_ms < 40000;
 
   In in{leaf_can::speed_kmh, leaf_log::batt_fresh() ? (float) leaf_log::batt_kw : NAN, leaf_can::motor_kw,
-        leaf_can::climate_kw, leaf_can::other_kw, leaf_can::gids, cell_ok ? (float) leaf_log::cell_min_mv : NAN, leaf_can::demist};
+        leaf_can::climate_kw, leaf_can::other_kw, leaf_can::gids, cell_ok ? (float) leaf_log::cell_min_mv : NAN, leaf_log::soc_pct,
+        leaf_can::demist};
   if (on) {
     est.step(in, 1);
     if (!charging) trip.step(est, in.v_kmh, 1);
@@ -335,7 +330,8 @@ static void second() {
   m.advice = advise(est, m.slope, cell_cap.kw());
 }
 
-static uint16_t *pic_() { return (uint16_t *) heap_caps_calloc(W * H, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT); }
+static uint16_t *pic_() {   // on 16 bytes, for the JPEG decoder
+  return (uint16_t *) heap_caps_aligned_calloc(16, W * H, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT); }
 
 // before the logging tasks start, so the card waits for the film (at most until it ends)
 static void setup(esphome::display::Display *lcd, esphome::i2c::I2CBus *bus, const char *version) {
@@ -363,8 +359,8 @@ static void setup(esphome::display::Display *lcd, esphome::i2c::I2CBus *bus, con
   if (!film) return;
   film_frames_ = leaf_film_start[4] | leaf_film_start[5] << 8;
   film_fps_ = leaf_film_start[6] | leaf_film_start[7] << 8;
-  if (xTaskCreatePinnedToCore(film_task_, "film", 5120, nullptr, 3, nullptr, 0) != pdPASS) { film_frames_ = 0; return; }
-  film_play_(leaf_ui::POWER);
+  if (xTaskCreatePinnedToCore(film_task_, "film", 8192, nullptr, 3, nullptr, 0) != pdPASS) { film_frames_ = 0; return; }
+  film_play_(leaf_ui::RANGE);
 }
 
 }  // namespace leaf_screen
