@@ -188,7 +188,7 @@ Until firmware PR 3 the logger got a median of 679 answers a minute, 75 % from t
 
 ### Needs a test with the car parked
 
-Recordings alone can't settle these. About 15 minutes:
+Recordings alone can't settle these. About 20 minutes:
 
 1. Rear left door, then rear right door: open and close each, a minute apart.
 2. Let a little air out of the rear left tyre or read all four with a gauge, to place the other three pressures.
@@ -196,6 +196,9 @@ Recordings alone can't settle these. About 15 minutes:
 4. Photograph the dash with range, percentage and clock visible; once more at a steady speed by a passenger.
 5. Front fog lamps on and off, ECO off and on, lock and unlock with the button.
 6. Driver door open with the car on, and side lights off with the car on (daytime lights).
+7. Cruise off: RES/+ five times, then SET/- five times (they change the logger's screen).
+8. Heater, air con and lights unchanged: rear demister on, a minute later each seat warmer in turn, one minute apart, leaving
+   the earlier ones on, then all off for a minute. Shows whether the seat warmers are in the `0x510` counter or only in battery power.
 
 ## Still open
 
