@@ -69,6 +69,7 @@ static volatile uint32_t up_last_ms = 0, up_kbps = 0;
 static volatile uint32_t can_frames = 0, can_last_ms = 0, can_lost = 0, ring_lost = 0;
 static volatile bool can_ok = false;
 static volatile bool wifi_up = false;              // set by the main loop
+static volatile bool card_hold = false;            // the start-up film is playing: the card waits (data stays in the buffer)
 static char last_error[64] = "";
 
 // ---------------------------------------------------------------- card lock (also taken by the screen)
@@ -781,6 +782,7 @@ static void writer_task_(void *) {
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(100));
     uint32_t now = esphome::millis();
+    if (card_hold && now < 30000) continue;
     if (card_ == nullptr && (!tried || now - last_try > 30000)) {
       tried = true;
       last_try = now;
