@@ -21,7 +21,7 @@ int main(int argc, char **argv) {   // OUTDIR SECOND...
   for (int i = 0; i < 6; i++) { snprintf(m.lines[i].text, 40, "%s", L[i]); m.lines[i].state = i == 1 ? 2 : 1; }
   snprintf(m.version, sizeof(m.version), "2027.01.02");
   while (scanf("%ld %d %f %f %f %f %f %f %d %f %f %f", &b, &s, &v, &k, &mk, &cl, &g, &mv, &no, &al, &soc, &ah) == 12) {
-    leaf_range::In in{v, k, mk, cl, NAN, g, mv};
+    leaf_range::In in{v, k, mk, cl, NAN, g, mv, soc};
     e.step(in, 1); t.step(e, v, 1); sl.step(v, al, 1);
     if (mv != last) { cc.add(mv, e.batt_kw); last = mv; }
     m.car_on = true; m.v_kmh = v; m.v_dash = v * 1.12f; m.slope = sl.percent(); m.gids = g; m.soc = soc; m.cap_ah = ah; m.cell_mv = mv; m.cell_no = no;

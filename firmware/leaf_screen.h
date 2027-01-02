@@ -41,11 +41,11 @@ static uint16_t *canvas_ = nullptr, *shown_ = nullptr;   // being drawn / what t
 static uint16_t *strip_ = nullptr;                       // internal RAM, for the SPI transfer
 static bool ready_ = false, all_ = true;                 // all_: send every strip
 static leaf_ui::Model model;
-static uint8_t page_ = leaf_ui::POWER;
+static uint8_t page_ = leaf_ui::RANGE;
 static uint32_t page_ms_ = 0, draw_ms_ = 0, hint_until_ = 0;
 static int slide_ = 0;                                   // steps left of the slide to a new page
 static bool back_ = false;                               // sliding to the page before: it comes in from the left
-static uint8_t after_film_ = leaf_ui::POWER;
+static uint8_t after_film_ = leaf_ui::RANGE;
 
 static void send_(int y, const uint16_t *src) {          // one strip
   for (int i = 0; i < W * STRIP; i++) strip_[i] = __builtin_bswap16(src[i]);
@@ -196,9 +196,9 @@ static void cycle_(bool on) {
   if (nvs_open("screen", NVS_READWRITE, &h) == ESP_OK) { nvs_set_u8(h, "cycle", on); nvs_commit(h); nvs_close(h); }
 }
 static void next_() {
-  if (film_on_) film_end_(leaf_ui::POWER);
+  if (film_on_) film_end_(leaf_ui::RANGE);
   else if (page_ + 1 < leaf_ui::N_PAGES) go_(page_ + 1, true);
-  else if (!film_play_(leaf_ui::POWER)) go_(leaf_ui::POWER, true);
+  else if (!film_play_(leaf_ui::RANGE)) go_(leaf_ui::RANGE, true);
 }
 static void before_() {
   if (film_on_) film_end_(leaf_ui::N_PAGES - 1);
@@ -267,7 +267,7 @@ static void tick() {
     leaf_log::screen_done();
     return;
   }
-  if (draw_ms_ != 0 && now - draw_ms_ < (page_ == leaf_ui::POWER ? 125u : 330u)) return;
+  if (draw_ms_ != 0 && now - draw_ms_ < (page_ == leaf_ui::POWER /* the gauge moves */ ? 125u : 330u)) return;
   if (!leaf_log::screen_try()) return;
   draw_ms_ = now;
   leaf_ui::draw(model, (leaf_ui::Page) page_);
@@ -296,7 +296,8 @@ static void second() {
   const bool cell_ok = leaf_log::cell_min_ms != 0 && now - leaf_log::cell_min_ms < 40000;
 
   In in{leaf_can::speed_kmh, leaf_log::batt_fresh() ? (float) leaf_log::batt_kw : NAN, leaf_can::motor_kw,
-        leaf_can::climate_kw, leaf_can::other_kw, leaf_can::gids, cell_ok ? (float) leaf_log::cell_min_mv : NAN, leaf_can::demist};
+        leaf_can::climate_kw, leaf_can::other_kw, leaf_can::gids, cell_ok ? (float) leaf_log::cell_min_mv : NAN, leaf_log::soc_pct,
+        leaf_can::demist};
   if (on) {
     est.step(in, 1);
     if (!charging) trip.step(est, in.v_kmh, 1);
@@ -364,7 +365,7 @@ static void setup(esphome::display::Display *lcd, esphome::i2c::I2CBus *bus, con
   film_frames_ = leaf_film_start[4] | leaf_film_start[5] << 8;
   film_fps_ = leaf_film_start[6] | leaf_film_start[7] << 8;
   if (xTaskCreatePinnedToCore(film_task_, "film", 5120, nullptr, 3, nullptr, 0) != pdPASS) { film_frames_ = 0; return; }
-  film_play_(leaf_ui::POWER);
+  film_play_(leaf_ui::RANGE);
 }
 
 }  // namespace leaf_screen
