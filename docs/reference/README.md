@@ -8,6 +8,7 @@ so Nissan's manuals are **not** committed. Run `tools/fetch_manuals.sh` to downl
 |---|---|
 | [leaf-ze0-warning-lights.md](leaf-ze0-warning-lights.md) | Dashboard lights on the 2010–2013 Leaf (ZE0): upper and lower display, what each means, what to do; tyre pressures and TPMS |
 | [leaf-can-this-car.md](leaf-can-this-car.md) | CAN signals confirmed on **this** car (with dates and how they were checked), and what is not on the cable we use |
+| [signal-status.md](signal-status.md) | **Every signal with its status**: confirmed, settled on another Leaf, plausible, wrong, open or never changing (generated) |
 | [address-audit.md](address-audit.md) | **Every address checked against the recordings (1 Jan 2027)**: what is wrong, what is confirmed, and why the car is a 2016 30 kWh AZE0 |
 | [community-addresses.md](community-addresses.md) | Addresses others have published for the 2013-2017 Leaf, and whether they hold on this car; what is worth adding to the logger |
 | [leaf-database.md](leaf-database.md) | The readings database (D1): every table, column and reading key with its meaning (generated) |

@@ -36,6 +36,10 @@ d.frame(T + 3, 0x176, bytes([0, 0, 0x0B, 0xB8, 0, 0, 0]))      # 3000 rpm
 d.frame(T + 3, 0x180, bytes([0, 0, 0xF9, 0xC0, 0, 0, 0, 0]))   # -100 counts = -30.5 Nm
 d.frame(T + 3, 0x176, bytes([0xFF] * 4 + [0, 0, 0]))           # no value
 d.frame(T + 3, 0x002, bytes([0x9C, 0xFF, 0, 7, 0]))
+d.frame(T + 3, 0x5A9, bytes.fromhex('8216801144200000'))           # a real frame, 12 Dec 2026, climate off
+d.frame(T + 3, 0x292, bytes([0x7E, 0xC7, 0xFF, 0x80, 0x20, 0, 0, 0]))   # at rest
+d.frame(T + 3, 0x355, bytes([0x1B, 0xBC, 0x1F, 0x40, 0, 0x60, 0]))      # dash shows 80
+d.frame(T + 3, 0x50D, bytes([0, 0, 0, 0, 0, 0x08, 0, 0]))
 # a fault-code list still arriving when the next question goes out: not a group 1 answer
 dtc = bytes.fromhex('5902') + bytes(range(1, 61))
 d.frame(T + 2.6, 0x79B, bytes([0x03, 0x19, 0x02, 0xFF, 0, 0, 0, 0]))
@@ -55,6 +59,8 @@ assert rd['batt_temp1_c'][3] == 11 and rd['batt_temp2_c'][3] == 11, rd
 assert 'batt_temp3_c' not in rd  # FF = no sensor
 assert abs(rd['batt_current_a'][3] - -1665 / 1024) < 1e-4, rd['batt_current_a']
 assert rd['batt_current_a'][4] == rd['aux_12v_v'][4] == 1 and rd['aux_12v_v'][3] == 13.004 and abs(rd['batt_volts'][3] - 358.39) < 1e-6, rd['batt_volts']
+assert [round(rd[k][3], 2) for k in ('range_climate_effect_km', 'economy_no_climate', 'economy_with_climate')] == [2, 6.9, 6.6]
+assert abs(rd['accel_forward_ms2'][3]) < 0.01 and rd['dash_speed_kmh'][3] == 80 and rd['turtle_lamp'][3] == 1
 assert rd['climate_kw'][3] == 3.0, rd['climate_kw']
 assert rd['gids'][1:] == [87, 87, 87, 1] and rd['gids_when_new'][3] == 375, rd['gids']
 assert rd['motor_kw'][4] == 1 and abs(rd['motor_kw'][3] - -9.5819) < 1e-3, rd['motor_kw']

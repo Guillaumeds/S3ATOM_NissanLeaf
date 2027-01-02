@@ -1,4 +1,4 @@
-# Address audit, 1 January 2027
+# Address audit, 1-2 January 2027
 
 Every address the logger decodes, checked against something independent: 539 recorded files from 11 to
 31 December 2026 (drives, charging, parked), the car's other control units, GPS, and open-source decoders.
@@ -113,7 +113,7 @@ The open `AZE0` database is used because its layouts match this car's frames in 
 | `0x180` | motor torque, 0.305 Nm per count |
 | `0x002` | steering angle, positive = right |
 | `0x174`, `0x421` | gear |
-| `0x284`, `0x354` | vehicle speed, 0.7 % below GPS. `0x280` and `0x355` are the dash speed, 2.8 % above GPS |
+| `0x284`, `0x354` | vehicle speed, 0.7 % below GPS. `0x280` and `0x355` bytes 0-1 read 2.8 % above GPS; the number on the dash is `0x355` bytes 2-3 |
 | `0x385` | tyre pressures; byte 3 = front left (18 Dec 2026). The other three positions are open |
 | `0x510` byte 7, `0x54A` byte 7 | outside temperature |
 | `0x55B` | SOC, insulation sensor |
@@ -130,18 +130,81 @@ temperature (/ 2 - 40). Plausible, nothing to compare with: `11 52` other 12 V l
 
 All 16 control units in `data/leaf/ecus.json` with a response address answered on it.
 
-## Not confirmed
+## Second round, 2 January 2027: every signal
 
-- About 110 broadcast signals have no independent reading to compare with (locks, lights, brake force, battery
-  history in `0x5C0`, charge time). The open AZE0 database documents them, but some of its entries turned out wrong
-  on this car, so they are marked "documented in the open AZE0 database, not yet confirmed on this car" in
-  [leaf-database.md](leaf-database.md). None feeds the screen or an energy figure.
-- `0x5A9` range / 10 = km follows the dash percentage, but nobody has compared it with the number on the dash.
-- `0x5F9` clock: differs from UTC by another amount on other days. Use GPS time.
-- LBC `21 01` bytes 28-29 ("Hx", 27.5): position as in OVMS, meaning not checked.
-- LBC `21 03` bytes 8-11 and most of `21 05`: unknown.
-- `22 12 48`, which an open project lists as battery current in 0.5 A steps, was never reached by the scan. It would
-  be a third opinion.
+[signal-status.md](signal-status.md) now gives every broadcast signal a status. New ways of checking were used: about
+160 labelled recordings of a 2015 and a 2017 AZE0 (doors, lights, wipers, climate, charging, one action per file), Nissan's
+own signal names in its navigation software (read, not run), and comparing each bit with every other bit.
+
+### Useful for planning a route
+
+**Road slope.** `0x292` is the car's motion sensor. Forward acceleration is the top 12 bits of bytes 0-1, 0.01 m/s² per
+count, 2028 at rest. Gravity is in it, so sensor minus the real change of speed, divided by 9.81, is the slope of the road.
+Against GPS climb over 60 s: correlation 0.92, error 0.38 % slope. Sideways acceleration and turn rate are in the same frame.
+
+**How the car works out its range.** `0x5A9` carries the whole sum:
+
+    range (km) = gids x 0.08 kWh x economy (km/kWh)
+
+It gives the dash figure within 0.5 km in 90 % of 631,729 samples. The frame holds two economies, without the climate (bytes 3-4,
+typically 6.5-7.3) and with it (bytes 4-5, typically 5.7-6.8), what switching the climate would change (byte 0 - 128, km)
+and the economy of this moment (bytes 5-6, 0.05 km/kWh per step). No hills, no speed ahead and no weak cell enter the
+sum, so a planner that knows those can do better.
+
+**Energy counters.** `0x510` counts what the motor (0.25 Wh), the climate (0.02 Wh) and the rest (0.02 Wh) used. Over 19 trips
+the three add up to 1.003 x the battery's own energy. The motor counter runs in drive only.
+
+**Past charges.** `0x5EB` is sent about 6 s after start with the last two charges: start and end date, time and gids, also when the logger
+was off. It matches the recorded charges of 18 December. Others found in it: 23-24 December 19:35-03:46, 84 to 214 gids;
+28-29 December 16:11-00:25, 82 to 214 gids.
+
+**Battery.** `0x5C0` has the warmest, average and coldest sensor, equal to LBC `21 04`, plus Ah used since switch-on and
+health. `0x5BC` byte 5 bits 7-5 = 2 goes with a cold battery (always below 8 °C, 1-4 % of samples at 20 °C), so it is most
+likely the cold power limit. `0x5BC` byte 2 is the charge bars or, with byte 4 bit 0 set, the capacity bars x 20: 141 on
+11 December, 139 on 31 December (240 = new), so 7 capacity bars.
+
+### 31 December 2026: reduced power
+
+The turtle lamp (`0x50D` byte 5 bit 3) was on from 13:01:15 UTC for 70 s with the controller at 56.8 %, at the moment cell 18
+collapsed.
+
+### Corrected
+
+- Dipped and main beam in `0x625` were swapped in our notes.
+- The rear demister does show on this cable (`0x35D`, `0x625`, `0x50A`).
+- The `0x292` byte once read as 12 V is part of the turn-rate sensor.
+- `0x5BC` byte 4 bit 0 is a real switch: it selects charge or capacity bars. Byte 5 bit 4 selects gids now or when new.
+
+### Did our questions disturb the car?
+
+Until firmware PR 3 the logger got a median of 679 answers a minute, 75 % from the VCM. Across all 504,090 answers:
+
+- Normal traffic was seen within 2 s of every answer.
+- After switch-off the bus went quiet in about 2 s (90 % within 3.2 s). The one longer case, 30 minutes on 27 December, was
+  the car in accessory mode.
+- So there is no sign that asking kept the car awake or caused a fault. This does not prove it can't.
+- The selector unit (`0x79D`, `21 01`) was asked about 10 times a second after many starts, and frames 21 and 2A of its
+  answer never reached us. Recorded answers of that unit are incomplete.
+
+### Needs a test with the car parked
+
+Recordings alone can't settle these. About 15 minutes:
+
+1. Rear left door, then rear right door: open and close each, a minute apart.
+2. Let a little air out of the rear left tyre or read all four with a gauge, to place the other three pressures.
+3. Set the climate to 18, 22 and 26 °C.
+4. Photograph the dash with range, percentage and clock visible; once more at a steady speed by a passenger.
+5. Front fog lamps on and off, ECO off and on, lock and unlock with the button.
+6. Driver door open with the car on, and side lights off with the car on (daytime lights).
+
+## Still open
+
+- Four broadcast bits or bytes that hardly ever change, parts 2 and 3 of `0x5EB`, the rest of `0x390` (charger) and
+  `0x5FC` (navigation unit).
+- `0x5F9` clock: differs from UTC by another amount on other days. Use GPS time, or `0x509`.
+- LBC `21 03` bytes 8-11 and most of `21 05`.
+- Of 160 VCM answers, 73 never changed and 33 are recognised; the table is in [signal-status.md](signal-status.md).
+- `22 12 48`, `12 61`, `12 62` and LBC `21 61` were first asked by the firmware of 2 January 2027. Compare them after the first drive.
 
 ## Sources
 
@@ -153,3 +216,5 @@ All 16 control units in `data/leaf/ecus.json` with a response address answered o
   [py-nissan-leaf-obd-ble](https://pypi.org/project/py-nissan-leaf-obd-ble/) (VCM answers)
 - [Nissan: 50,000th UK-built Leaf](https://europe.nissannews.com/releases/release-145215) (UK production from 2013, 30 kWh in 2016)
 - [NTB18-039 / PC630](https://static.nhtsa.gov/odi/tsbs/2018/MC-10143139-9999.pdf) (30 kWh controller software)
+- Labelled recordings of a 2015 and a 2017 AZE0 by danjulio (CC0), in [ukoda/NissanLeafCANData](https://github.com/ukoda/NissanLeafCANData)
+- [LEAF CANbus decoding](https://mynissanleaf.com/threads/leaf-canbus-decoding-open-discussion.4131/), pages 19-24, read by the owner

@@ -200,9 +200,9 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 
 ## Reading keys
 
-295 keys. `this_car` decodes win where they disagree with the open database.
+292 keys. `this_car` decodes win where they disagree with the open database.
 
-### Checked on this car (15)
+### Checked on this car (24)
 
 | Key | From | Unit | Meaning | Status |
 |---|---|---|---|---|
@@ -219,8 +219,17 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | `gids` | 0x5BC | gids | Remaining energy in gids (nominally 80 Wh each) | confirmed 1 Jan 2027: same as 0x5B3 (until then half the samples were gids_when_new) |
 | `gids_when_new` | 0x5BC | gids | Battery size when new in gids: 375 = 30 kWh | always 375 on this car |
 | `steering_deg` | 0x002 | deg | Steering wheel angle, positive = right | confirmed 1 Jan 2027 against the turn rate from GPS (correlation 0.93) |
-| `lights` | 0x625 | code | Exterior lights: 0x00 off, 0x40 parking, 0x50 dipped, 0x60 full beam | confirmed 13 Dec 2026 (light switch test) |
+| `lights` | 0x625 | code | Exterior lights, added up: 0x40 side, 0x20 dipped, 0x10 main beam, 0x08 fog (0x60 = dipped, 0x50 = main beam) | confirmed 2 Jan 2027 (until then dipped and main beam were swapped) |
 | `climate_on` | 0x54B | code | Climate control state (0x08 = off; anything else on) | confirmed 12-13 Dec 2026 |
+| `turtle_lamp` | 0x50D | flag | Power limited (turtle lamp); also on for 2 s at every switch-on | confirmed 2 Jan 2027: on for 70 s on 31 Dec 2026 when cell 18 collapsed |
+| `charge_mode` | 0x510 | code | 0 not charging, 2 AC charge, 3 fast charge (1 = 120 V charge in the US) | confirmed 2 Jan 2027 on 7 AC charges and 1 fast charge |
+| `brake_pedal` | 0x35D | flag | Brake pedal pressed | confirmed 2 Jan 2027: the car slows with it, no brake pressure without it |
+| `dash_speed_kmh` | 0x355 | km/h | Speed shown on the dash, about 12 % above the real speed | confirmed 2 Jan 2027: equals the cruise set speed at 18 speeds |
+| `accel_forward_ms2` | 0x292 | m/s2 | Forward acceleration sensor, gravity included: minus the real change of speed, divided by 9.81, it is the slope of the road | confirmed 2 Jan 2027 against speed change (0.95) and GPS climb (0.92) |
+| `yaw_rate_dps` | 0x292 | deg/s | How fast the car turns, + = left | confirmed 2 Jan 2027 against steering (0.99) and GPS course; scale about right |
+| `range_climate_effect_km` | 0x5A9 | km | Range the climate costs: + with it off (lost if switched on), - with it on (won back if switched off) | confirmed 2 Jan 2027: the range jumps by this much at each climate switch |
+| `economy_no_climate` | 0x5A9 | km/kWh | Economy the car's range figure is based on, climate not counted | confirmed 2 Jan 2027: gids x 80 Wh x this = range within 0.5 km in 90 % of 631,729 samples |
+| `economy_with_climate` | 0x5A9 | km/kWh | The same economy with the climate running | confirmed 2 Jan 2027: gids x 80 Wh x this = range within 0.5 km in 90 % of 631,729 samples |
 
 ### From diagnostic answers (106)
 
@@ -250,175 +259,163 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | `gps_sats` | gps | count | Satellites used | measured |
 | `gps_hdop` | gps |  | Horizontal dilution of precision (lower = better) | measured |
 
-### Open Leaf database (broadcast signals) (167)
+### Open Leaf database (broadcast signals) (155)
 
 | Key | From | Unit | Meaning | Status |
 |---|---|---|---|---|
-| `SteeringAngleChangeRate` | 0x002 |  | [x002] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `SteeringSensorHearbeat` | 0x002 |  | [x002] Heartbeat or CRC, yet to be confirmed Very active (00-ff) | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `BitmaskABS` | 0x130 |  | Bit5 = 1 = Traction control off? | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
+| `SteeringAngleChangeRate` | 0x002 |  | [x002] | plausible: 0 when the wheel is still, rises when it turns (also in labelled 2015/2017 recordings) |
+| `SteeringSensorHearbeat` | 0x002 |  | [x002] Heartbeat or CRC, yet to be confirmed Very active (00-ff) | plausible: a counter, steps through every value |
+| `BitmaskABS` | 0x130 |  | Bit5 = 1 = Traction control off? | not sent: this frame never appears on this car |
 | `ShifterPosition` | 0x174 |  | [x174] AA:Park/Neutral BB:Drive 99:Reverse | confirmed against the VCM gear (22 11 56): AA park/neutral, BB drive, 99 reverse |
-| `AscdSpeedRequest` | 0x176 | kmh | [x176] 00 | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `CRC_176` | 0x176 |  | [x176] 00...0F | documented in the open AZE0 database, not yet confirmed on this car, message seen |
+| `AscdSpeedRequest` | 0x176 | kmh | [x176] 00 | never changes: always 0 |
+| `CRC_176` | 0x176 |  | [x176] 00...0F | plausible: a counter 0-15, not a checksum |
 | `TmOutputRevs_abs` | 0x176 | rpm | [x176] | confirmed: motor rpm / 8.19 (gear ratio of the 2013+ car); 65535 = no value |
 | `TmInputRevs_abs` | 0x176 | rpm | [x176] | confirmed: motor rpm, constant ratio to GPS speed; 65535 = no value |
 | `MotorAmp` | 0x180 |  | [x180_ECM_TorqueControl_RN1] 2's compliment; Tracks power when multiplied with 176.23 and divided by ~30 or 176.01 divided by ~3.6 | confirmed as motor torque: x 0.305 = Nm (VCM 22 11 28), negative = regen |
-| `MotorAmpAlternative` | 0x180 |  | [x180_ECM_TorqueControl_RN1] Very similar to 180:B2/3 expect is clipped and decays to zero during regen | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `ThrottlePosition` | 0x180 | % | [x180_ECM_TorqueControl_RN1] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `BrakePressure1` | 0x1CA |  | [x1CA] | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `BrakePressure2` | 0x1CA |  | [x1CA] | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `BrakePressure3` | 0x1CA |  | [x1CA] | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `BrakePressure4` | 0x1CA |  | [x1CA] | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `RegenBraking` | 0x1CA |  | [x1CA] | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `TargetRegenBraking_TorqueRequest` | 0x1CB | Nm | [x1CB] Appears to be target regen before getting qualified by charge level, etc. | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `BrakingForce` | 0x1CB | N | [x1CB] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `AppliedRegenBraking_RegenTorque` | 0x1D5 | Nm | x1D5 | follows regen torque; the unit is not Nm (about 0.23 Nm per count) |
-| `VDC_TorqueDownRequest_1` | 0x245 | Nm | [x245] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `MotorTorqueRequestAbs` | 0x245 | Nm | [x245] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `TorqueDownRequestType` | 0x245 |  | [x245] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `VDC_TorqueDownRequest_2` | 0x245 | Nm | [x245] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `AvailableMotorPower` | 0x260 | kW | [x260_VCM_HMI_GeneralData4] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
+| `MotorAmpAlternative` | 0x180 |  | [x180_ECM_TorqueControl_RN1] Very similar to 180:B2/3 expect is clipped and decays to zero during regen | plausible: a second torque value, follows 0x180 bytes 2-3 |
+| `ThrottlePosition` | 0x180 | % | [x180_ECM_TorqueControl_RN1] | confirmed: accelerator pedal, equals VCM 22 11 32 (correlation 1.000). The full value is 10 bits, see AcceleratorPedal |
+| `BrakePressure1` | 0x1CA |  | [x1CA] | not sent: this frame never appears on this car |
+| `BrakePressure2` | 0x1CA |  | [x1CA] | not sent: this frame never appears on this car |
+| `BrakePressure3` | 0x1CA |  | [x1CA] | not sent: this frame never appears on this car |
+| `BrakePressure4` | 0x1CA |  | [x1CA] | not sent: this frame never appears on this car |
+| `RegenBraking` | 0x1CA |  | [x1CA] | not sent: this frame never appears on this car |
+| `TargetRegenBraking_TorqueRequest` | 0x1CB | Nm | [x1CB] Appears to be target regen before getting qualified by charge level, etc. | plausible: regen asked for; VCM 22 11 18 follows it (0.91). Unit not known; 2046 = no value |
+| `BrakingForce` | 0x1CB | N | [x1CB] | plausible: total braking asked for, follows regen plus brake pressure (0.92). Unit not known; 2046 = no value |
+| `AppliedRegenBraking_RegenTorque` | 0x1D5 | Nm | x1D5 | plausible: follows regen torque; the unit is not Nm (about 0.23 Nm per count) |
+| `VDC_TorqueDownRequest_1` | 0x245 | Nm | [x245] | plausible: stability control asking for less torque; idle value (5115) in practically every sample |
+| `MotorTorqueRequestAbs` | 0x245 | Nm | [x245] | plausible: as above, idle value 5125 |
+| `TorqueDownRequestType` | 0x245 |  | [x245] | plausible: 0 except for a few samples |
+| `VDC_TorqueDownRequest_2` | 0x245 | Nm | [x245] | plausible: as above, idle value 5115 |
+| `AvailableMotorPower` | 0x260 | kW | [x260_VCM_HMI_GeneralData4] | confirmed: kW the motor may use now, equals VCM 22 11 44 |
 | `PowerConsumptMotor_m100_div0p05` | 0x260 | kW | [x260_VCM_HMI_GeneralData4] | WRONG AS POWER: gauge value, 1.3 x the real motor power in drive, 3.5 x in regen |
-| `MotorRegenerationPowerMax` | 0x260 | kW | [x260_VCM_HMI_GeneralData4] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `VehicleSpeedCluster` | 0x280 | km/h | [x280_CLUSTER_BasicInfo_1] .0062 scalar seems to match mph | confirmed: the speed the dash shows, 2.8 % above GPS |
+| `MotorRegenerationPowerMax` | 0x260 | kW | [x260_VCM_HMI_GeneralData4] | confirmed: kW regen allowed now, equals VCM 22 11 45 (0.999). Falls as the battery fills |
+| `VehicleSpeedCluster` | 0x280 | km/h | [x280_CLUSTER_BasicInfo_1] .0062 scalar seems to match mph | confirmed: speed from the instrument panel, 2.8 % above GPS. The number it displays is 0x355 bytes 2-3 |
 | `Wheel_Speed_FR` | 0x284 | km/h | [x284] Front right wheel speed | plausible: agrees with the vehicle speed |
 | `Wheel_Speed_FL` | 0x284 | km/h | [x284] Front left wheel speed | plausible: agrees with the vehicle speed |
 | `VehicleSpeedFromABS` | 0x284 |  | [x284] .0245 | confirmed: km/h, 0.7 % below GPS. Best speed signal |
-| `DistanceTraveled1` | 0x284 |  | [x284] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `DistanceTraveled2` | 0x284 |  | [x284] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
+| `DistanceTraveled1` | 0x284 |  | [x284] | plausible: a counter while rolling, not calibrated |
+| `DistanceTraveled2` | 0x284 |  | [x284] | plausible: a counter while rolling, not calibrated |
 | `Wheel_Speed_RR` | 0x285 | km/h | [x285] | plausible: agrees with the vehicle speed |
 | `Wheel_Speed_RL` | 0x285 | km/h | [x285] | plausible: agrees with the vehicle speed |
-| `NotUsed_285_4_5` | 0x285 |  | [x285] 284 contains speed, this message left empty | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `FrictionBrakePressure` | 0x292 |  | [x292] Measured to provide the same braking force as 55 regen motor amps (cc180.23) per tick | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `SteeringWheelForce` | 0x300 |  | [x300] Steering force applied to wheel | documented in the open AZE0 database, not yet confirmed on this car, message seen |
+| `NotUsed_285_4_5` | 0x285 |  | [x285] 284 contains speed, this message left empty | never changes: always 0 |
+| `FrictionBrakePressure` | 0x292 |  | [x292] Measured to provide the same braking force as 55 regen motor amps (cc180.23) per tick | confirmed: 0 in 99.9 % of samples with the brake pedal up, and the car slows down with it. Unit not known |
+| `SteeringWheelForce` | 0x300 |  | [x300] Steering force applied to wheel | plausible: 3 at rest, rises when the wheel turns (also in labelled 2015/2017 recordings) |
 | `VehicleSpeedABS` | 0x354 | pulses | [x354_Brake_GeneralData] | confirmed: / 100 = km/h, same as 0x284 |
-| `ESP_Disabled` | 0x354 |  | [x354_Brake_GeneralData] True when traction control disabled | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `VehicleSpeedToVCM` | 0x355 |  | [x355_CLUSTER_BasicInfo_2] | confirmed: the speed the dash shows, 2.8 % above GPS |
-| `VehicleSpeedToVCM2` | 0x355 |  | [x355_CLUSTER_BasicInfo_2] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `ClusterUnitsSelected` | 0x355 |  | [x355_CLUSTER_BasicInfo_2] Selected dash miles/eff units 0x00=km;0x20=mi | documented in the open AZE0 database, not yet confirmed on this car, message seen |
+| `ESP_Disabled` | 0x354 |  | [x354_Brake_GeneralData] True when traction control disabled | same model: traction control switched off. Nissan navigation software reads byte 6 for ABS state too |
+| `VehicleSpeedToVCM` | 0x355 |  | [x355_CLUSTER_BasicInfo_2] | confirmed: same as 0x280, 2.8 % above GPS |
+| `VehicleSpeedToVCM2` | 0x355 |  | [x355_CLUSTER_BasicInfo_2] | confirmed: the speed SHOWN on the dash, km/h: 1.087 x byte 0-1 and 1.12 x the real speed on this car. Cruise set speeds match it exactly; on the US cars it is only 1.02 x. 655.35 = no value |
+| `ClusterUnitsSelected` | 0x355 |  | [x355_CLUSTER_BasicInfo_2] Selected dash miles/eff units 0x00=km;0x20=mi | confirmed: 0 = km here; 0x20 = miles on the US cars |
 | `ClusterOdometerUnits` | 0x355 |  | [x355_CLUSTER_BasicInfo_2] Dash odometer units The odometer value on the bus is always in units appropriate for the car's intended market and is unaffected by t | confirmed: 0x40 = km |
-| `HeadlightStatus` | 0x358 |  | [x358] 1 = ON, changes with manual control or auto | documented in the open AZE0 database, not yet confirmed on this car, message seen |
 | `TurnSignalStatus` | 0x358 |  | [x358] See value table | confirmed: 130 = left, 132 = right (the wheel then turns that way), 128 = off |
-| `TirePressure1` | 0x385 | PSI | [x385] FL? | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `TirePressure2` | 0x385 | PSI | [x385] FR? | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `TirePressure3` | 0x385 | PSI | [x385] RL? | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `TirePressure4` | 0x385 | PSI | [x385] RR? | documented in the open AZE0 database, not yet confirmed on this car, message seen |
+| `TirePressure1` | 0x385 | PSI | [x385] FL? | pressure confirmed, wheel not: see tyre_2_psi. Needs a parked test |
+| `TirePressure2` | 0x385 | PSI | [x385] FR? | confirmed: front LEFT on this car (the database guesses front right), x 0.25 psi |
+| `TirePressure3` | 0x385 | PSI | [x385] RL? | pressure confirmed, wheel not: see tyre_4_psi. Needs a parked test |
+| `TirePressure4` | 0x385 | PSI | [x385] RR? | pressure confirmed, wheel not: see tyre_5_psi. Needs a parked test |
 | `DashShifterPosition` | 0x421 |  | [x421_ATCVT_to_MMI_RN1] Controls PRNDE display on dash (investigate B mode?) 0x18 = Neutral 0x08 = Park 0x20 = Drive 0x10 = Reverse 0x38 = ECO | confirmed against the VCM gear: 1 P, 2 R, 3 N, 4 D, 7 Eco |
-| `TimeInSeconds` | 0x509 |  | [x509] 0-59 | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `AcPowerLimit_x1000_div50` | 0x50A |  | [x50A] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `RefrigerantPressureSnsr_div0p02` | 0x50A |  | [x50A] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `ACStatusBits_RestUnknown` | 0x50A |  | [x50A] 00,80 BIT1 = Rear defrost on/off | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `VcmActivation` | 0x50A |  | [x50A] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `PRUN_50A` | 0x50A |  | [x50A] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `ReadyLampSignal` | 0x50D |  | x50D_VCM_HMI_GeneralData1 | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `ChargeLampSignal` | 0x50D |  | x50D_VCM_HMI_GeneralData1 | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `EvSystemWarningLight` | 0x50D |  | x50D_VCM_HMI_GeneralData1 | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `VspBeepCount` | 0x50D |  | Send non-zero values for 3 packets to trigger beep | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `IntegratedPowerConsumptionMotor` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `IntegratedPowerConsumptionAux` | 0x510 |  | [x510_VCM_HMI_GeneralData2] Increments roughly every second | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `ClimateControlActive` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
+| `TimeInSeconds` | 0x509 |  | [x509] 0-59 | WRONG PLACE on this car: the seconds are in byte 2, see Clock signals |
+| `AcPowerLimit_x1000_div50` | 0x50A |  | [x50A] | plausible: 160 when the car is ready to drive, 0 otherwise |
+| `RefrigerantPressureSnsr_div0p02` | 0x50A |  | [x50A] | confirmed: air-con refrigerant pressure, equals VCM 22 11 2E (1.000) and rises with the air con on. Unit not known |
+| `ACStatusBits_RestUnknown` | 0x50A |  | [x50A] 00,80 BIT1 = Rear defrost on/off | confirmed: 0x80 = ready to drive, 0x20 = rear demister on (agrees with 0x35D and 0x625) |
+| `VcmActivation` | 0x50A |  | [x50A] | confirmed: 2 = ready to drive, 0 = not (agrees with four other frames) |
+| `PRUN_50A` | 0x50A |  | [x50A] | plausible: a counter 0-3 |
+| `ReadyLampSignal` | 0x50D |  | x50D_VCM_HMI_GeneralData1 | confirmed: 2 = ready to drive. Same in labelled 2015/2017 recordings |
+| `ChargeLampSignal` | 0x50D |  | x50D_VCM_HMI_GeneralData1 | WRONG as "charging": 2 when the car is on or asleep but NOT ready to drive, and it goes to 0 when charging starts (here and in labelled 2015/2017 recordings) |
+| `EvSystemWarningLight` | 0x50D |  | x50D_VCM_HMI_GeneralData1 | confirmed as a lamp test: 2 for the first 2 s after switch-on, otherwise 0. Never lit by a fault in the recordings |
+| `VspBeepCount` | 0x50D |  | Send non-zero values for 3 packets to trigger beep | same model: 1, 2 or 3 short beeps (plug in, charge start, charge flap) |
+| `IntegratedPowerConsumptionMotor` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | confirmed: energy meter of the motor while driving (not regen), about 0.25 Wh per count, wraps 254 to 0, 255 = no value |
+| `IntegratedPowerConsumptionAux` | 0x510 |  | [x510_VCM_HMI_GeneralData2] Increments roughly every second | confirmed: energy meter of the other loads, 0.02 Wh per count, wraps 14 to 0, 15 = no value |
+| `ClimateControlActive` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | same model: air-con compressor asked for (on for cooling and defrost, off for heating) |
 | `ClimateControlPowerConsumption` | 0x510 | 0.25kW | [x510_VCM_HMI_GeneralData2] 0.25kW per lsb | confirmed: x 0.25 = kW, same as VCM 22 11 51. The battery sees about 20 % more |
-| `PowerConsumptionAux` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `EcoTree` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
+| `PowerConsumptionAux` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | confirmed: x 0.1 kW, lights, fan, demister and other 12 V loads as the car estimates them. The energy counter in the same frame gives 108 W per step |
+| `EcoTree` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | plausible: Nissan calls it ECO meter 2 (from its navigation software); builds up over a drive |
 | `OutsideAmbientTemperature` | 0x510 | degC | [x510_VCM_HMI_GeneralData2] Identical to EV CAN msg 0x54C byte 6 This one has half-degree C resolution and seems to stay within a degree or two of the \"eyebrow | confirmed: / 2 - 40 = C, same as VCM 22 11 5D |
-| `ChargeMode` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `IntegratedPowerConsumptionAc` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `EcoIndicator` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `CCStatusPlusUnknown` | 0x54A |  | [x54A_Aircon_GeneralStatus1_ITM] 12,3c- CC Off; a0,da- CC On | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `ClimateControlTempSetpoint` | 0x54A |  | [x54A_Aircon_GeneralStatus1_ITM] 00,39,52,53,54 (MY2011,2012) | documented in the open AZE0 database, not yet confirmed on this car, message seen |
+| `ChargeMode` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | confirmed: 0 not charging, 2 AC charge (7 sessions), 3 fast charge (31 Dec 2026). 1 = 120 V charge in labelled 2015/2017 recordings |
+| `IntegratedPowerConsumptionAc` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | confirmed: energy meter of heater and air con, 0.02 Wh per count (0.0197 measured against the climate power), wraps 30 to 0, 31 = no value |
+| `EcoIndicator` | 0x510 |  | [x510_VCM_HMI_GeneralData2] | plausible: 0-15, changes with driving style; not compared with the dash |
+| `CCStatusPlusUnknown` | 0x54A |  | [x54A_Aircon_GeneralStatus1_ITM] 12,3c- CC Off; a0,da- CC On | WRONG as climate status: switches between 2 values whatever the climate does |
+| `ClimateControlTempSetpoint` | 0x54A |  | [x54A_Aircon_GeneralStatus1_ITM] 00,39,52,53,54 (MY2011,2012) | plausible: set temperature x 0.5 = C here (40-60 seen = 20-30 C), 0 = climate off. In the US cars it is whole F (72, 80 and 90 F tests). Needs a parked test |
 | `AmbientTempAC` | 0x54A |  | [x54A_Aircon_GeneralStatus1_ITM] Appears to track ambient (+41) 0x83=90F;0x79=79F (90F & 79F read from dash); also some low reads at poweron 4f,8c-90 | confirmed: raw - 40 = C, within about 1 C of 0x510 |
-| `ClimateControlStatusChange` | 0x54B |  | [x54B_Aircon_GeneralStatus2_ITM] Used to alert A/V unit that CC being toggled on or off by the user so the A/V can display the fan and CC settings on the displa | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `ClimateOnOrOffStatus1` | 0x54B |  | [x54B_Aircon_GeneralStatus2_ITM] 08 off, 78 on | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `ClimateOnOrOffStatus2` | 0x54B |  | [x54B_Aircon_GeneralStatus2_ITM] 80 off, 88 on | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `RequestedFanSpeed` | 0x54B | speed | [x54B_Aircon_GeneralStatus2_ITM] 1<->7 | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `FanSpeedStatusChange` | 0x54B |  | [x54B_Aircon_GeneralStatus2_ITM] Used to alert A/V unit that fan speed is being changed by the user so the A/V can display the fan and CC settings on the displa | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `AscdSpeedRequest_2` | 0x551 | kmh | 80 with CC on , 00 off | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `AscdStatus` | 0x551 |  | x551 | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `Status` | 0x559 |  | [x559] Most common value is 0x48 when receiving CAN packets or 0x68 when not receiving CAN packets. | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `CurBeepSound` | 0x559 |  | [x559] Active when playing beeps | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `CurDriveSound` | 0x559 |  | [x559] Active when playing the start-up or one of the drive sounds | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `InverterComBoardTemp` | 0x55A | dC*2 | [x55A] | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `IGBTTemperature` | 0x55A | dC*2 | [x55A] | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `IGBTDriverBoardTemperature` | 0x55A | dC*2 | [x55A] Temperature only active during drive (IGBT driver board?) | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `MotorTemperature` | 0x55A | dC*2 | [x55A] | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
+| `ClimateControlStatusChange` | 0x54B |  | [x54B_Aircon_GeneralStatus2_ITM] Used to alert A/V unit that CC being toggled on or off by the user so the A/V can display the fan and CC settings on the displa | same model: bit 0 = 1 climate off, 0 on |
+| `ClimateOnOrOffStatus1` | 0x54B |  | [x54B_Aircon_GeneralStatus2_ITM] 08 off, 78 on | same model: climate mode. 0x08 off or manual fan, 0x76 automatic cooling, 0x47 automatic heating, 0x78-79 air con with fan set by hand, 0x71/0x79 defrost |
+| `ClimateOnOrOffStatus2` | 0x54B |  | [x54B_Aircon_GeneralStatus2_ITM] 80 off, 88 on | same model: where the air goes. 0x80 off, 0x88 face, 0x90 face and feet, 0x98 feet, 0xA0 feet and windscreen, 0xA8 windscreen |
+| `RequestedFanSpeed` | 0x54B | speed | [x54B_Aircon_GeneralStatus2_ITM] 1<->7 | same model: fan speed 0-7 (stepped through in two recordings) |
+| `FanSpeedStatusChange` | 0x54B |  | [x54B_Aircon_GeneralStatus2_ITM] Used to alert A/V unit that fan speed is being changed by the user so the A/V can display the fan and CC settings on the displa | same model: flips each time a climate button is pressed |
+| `AscdSpeedRequest_2` | 0x551 | kmh | 80 with CC on , 00 off | confirmed: cruise set speed, 254 or 255 = none. In dash speed, which is 1.12 x the real speed here (18 set speeds from 50 to 100: 80 set = 71 km/h real) |
+| `AscdStatus` | 0x551 |  | x551 | confirmed: 0 cruise off, 5 on but not holding, 4 holding the speed. Same in labelled 2015/2017 recordings |
+| `Status` | 0x559 |  | [x559] Most common value is 0x48 when receiving CAN packets or 0x68 when not receiving CAN packets. | plausible: 0x48 on, 0x80 off, steps in between while starting and stopping |
+| `CurBeepSound` | 0x559 |  | [x559] Active when playing beeps | same model: outside beeps; 4 plug in, 8 charge start, 12 charge flap |
+| `CurDriveSound` | 0x559 |  | [x559] Active when playing the start-up or one of the drive sounds | same model: outside sound; 1 start and stop chime, 2 ready, 4 and 8 pulling away and slowing, 12 reverse |
+| `InverterComBoardTemp` | 0x55A | dC*2 | [x55A] | not sent: this frame never appears on this car |
+| `IGBTTemperature` | 0x55A | dC*2 | [x55A] | not sent: this frame never appears on this car |
+| `IGBTDriverBoardTemperature` | 0x55A | dC*2 | [x55A] Temperature only active during drive (IGBT driver board?) | not sent: this frame never appears on this car |
+| `MotorTemperature` | 0x55A | dC*2 | [x55A] | not sent: this frame never appears on this car |
 | `LB_SOC` | 0x55B | %+1 | [x55B] State of charge. LB_SOC is a 0.1% resolution SOC that is used on startup by Leaf Spy Pro and then ignored in favor of 0x7BB groups, and seemingly used no | confirmed: / 10 = %, same as LBC group 1; 1023 = no value |
-| `LB_ALU_ANSWER` | 0x55B |  | [x55B] Question:B2h Answer(LBC):AAh Question:5Dh Answer(LBC):55h This message is repeated 5x, to offer backwardscompability to 2011/2013 models. The message on  | documented in the open AZE0 database, not yet confirmed on this car, message seen |
+| `LB_ALU_ANSWER` | 0x55B |  | [x55B] Question:B2h Answer(LBC):AAh Question:5Dh Answer(LBC):55h This message is repeated 5x, to offer backwardscompability to 2011/2013 models. The message on  | confirmed: alternates AA and 55 as documented, no information |
 | `LB_IR_Sensor_Wave_Voltage` | 0x55B | mV 5000/1024 | [x55B] LB_IRSEN_VOL | confirmed: insulation sensor, same as LBC group 1 bytes 24-25 |
-| `LB_PRUN_55B` | 0x55B |  | [x55B] LB_PRUN_55B 00,01,02,03 Detection of frozen data. Message-PRUN-Diag. The transmitting node adds a message counter of 2bits or more to the end of the last | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `CRC_55B` | 0x55B |  | [x55B] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_IR_Sensor_Malfunction` | 0x55B | MODEMASK | [x55B] Note! LB_IRSEN is the IR sensor fault flag - This flag can be set in salvage packs because the car itself has had an isolation fault, due to impact damag | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_Capacity_Empty` | 0x55B | MODEMASK | [x55B] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_RefusetoSleep` | 0x55B | MODEMASK | [x55B] 00 = reserved 01 = RefuseToSleep 10 = ReadyToSleep 11 = reserved | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `RangeInstrument` | 0x5A9 |  | [x5A9] OVMS sets nl_range from this with the following formula nl_range = d[1] << 4 / d[2] >> 4; m_range_instrument->SetValue(nl_range / 5, Kilometers); TODO, s | plausible: / 10 = km on the dash (OVMS formula), follows the dash %; 8191 = no value |
-| `BatteryLevelLessThan2kw_related` | 0x5A9 |  | [x5A9] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
+| `LB_PRUN_55B` | 0x55B |  | [x55B] LB_PRUN_55B 00,01,02,03 Detection of frozen data. Message-PRUN-Diag. The transmitting node adds a message counter of 2bits or more to the end of the last | confirmed: a counter 0-3 |
+| `CRC_55B` | 0x55B |  | [x55B] | plausible: checksum, takes every value |
+| `LB_IR_Sensor_Malfunction` | 0x55B | MODEMASK | [x55B] Note! LB_IRSEN is the IR sensor fault flag - This flag can be set in salvage packs because the car itself has had an isolation fault, due to impact damag | never changes: always 0 |
+| `LB_Capacity_Empty` | 0x55B | MODEMASK | [x55B] | never changes: always 0 |
+| `LB_RefusetoSleep` | 0x55B | MODEMASK | [x55B] 00 = reserved 01 = RefuseToSleep 10 = ReadyToSleep 11 = reserved | same model: 0 on, 1 just after switch-off |
+| `RangeInstrument` | 0x5A9 |  | [x5A9] OVMS sets nl_range from this with the following formula nl_range = d[1] << 4 / d[2] >> 4; m_range_instrument->SetValue(nl_range / 5, Kilometers); TODO, s | confirmed: / 10 = km, and it equals gids x 80 Wh x the economy in the same frame; 8191 = no value |
+| `BatteryLevelLessThan2kw_related` | 0x5A9 |  | [x5A9] | plausible: 0 normally, 1 in 0.9 % of samples; 2 = no value yet |
 | `BatteryStateOfHealth` | 0x5B3 | % | [x5B3_VCM_HMI_GeneralData3] Confirmed to contain State-Of-Health (SOH) | confirmed: 59 %, same as 0x5BC and as 46.9 Ah of a new 30 kWh pack |
 | `BatteryGIDS` | 0x5B3 | GIDs | [x5B3_VCM_HMI_GeneralData3] A GID is a measure used by the LEAF internally, and seems to be roughly equivalent to about 80 watt-hours. A new 24kWh LEAF will cha | confirmed: same as the current gids in 0x5BC, without the 375 mix-up; 1023 = no value. Use this one |
-| `BatteryAvailableChargeBars` | 0x5B3 | - | [x5B3_VCM_HMI_GeneralData3] 0-240 | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `MuxedCapacityAndSOH` | 0x5B3 |  | [x5B3_VCM_HMI_GeneralData3] Possibly capacity bargraph when D0=FE; SOH otherwise. TODO: Add mux to this message after testing | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `FullChargeTime` | 0x5B3 |  | [x5B3_VCM_HMI_GeneralData3] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `FullChargeTimeMux` | 0x5B3 |  | [x5B3_VCM_HMI_GeneralData3] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_Remaining_Capacity_Segment` | 0x5BC | dash bars | [x5BC] Capacity bars | documented in the open AZE0 database, not yet confirmed on this car, message seen |
+| `BatteryAvailableChargeBars` | 0x5B3 | - | [x5B3_VCM_HMI_GeneralData3] 0-240 | confirmed: the same figure as CapacityBars in 0x5BC, 139-141 = 7 capacity bars |
+| `MuxedCapacityAndSOH` | 0x5B3 |  | [x5B3_VCM_HMI_GeneralData3] Possibly capacity bargraph when D0=FE; SOH otherwise. TODO: Add mux to this message after testing | never changes: always 10 |
+| `FullChargeTime` | 0x5B3 |  | [x5B3_VCM_HMI_GeneralData3] | confirmed as the car's own estimate, minutes to full; 2047 = no value. Equals the 0x5BC times |
+| `FullChargeTimeMux` | 0x5B3 |  | [x5B3_VCM_HMI_GeneralData3] | confirmed: which charger. 1 = 6 kW, 2 = 3 kW, 3 = slowest (3-pin) cable, 0 = the fourth, filled only between 70 and 85 % |
+| `LB_Remaining_Capacity_Segment` | 0x5BC | dash bars | [x5BC] Capacity bars | WRONG PLACE on this car (24 kWh layout): use CapacityBars, all of byte 2 |
 | `LB_Capacity_Deterioration_Rate` | 0x5BC | % | [x5BC] LB_SOH State of Health | confirmed: state of health as the controller reports it, 59 % |
-| `LB_Output_Power_Limit_Reason` | 0x5BC | Modemask | [x5BC] 000 = Normal 001 = Capacity Drop 010 = LBC Malfunction 011 = High Temperature 100 = Low Temperature 101 = reserved 110 = reserved 111 = reserved | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_Capacity_Bal_Complete_Flag` | 0x5BC | Modemask | [x5BC] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_Remain_charge_time_condition` | 0x5BC | Modemask | [x5BC] Mux for LB_Remain_charge_time 00000b = Quick charge 01001b = Normal Charge 200V SOC100% 01010b = Normal Charge 200V SOC80% 10001b = Normal Charge 100V SO | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_Remain_charge_time` | 0x5BC | minutes | [x5BC] 1FFFh is used as \"Unavailable value\" | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_Remaining_Charge_Segment` | 0x5BC | dash bars | [x5BC] Charge bars | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_Heating_Start_Send_Request` | 0x5C0 | status | [x5C0_LBCMSG5] 0->1 Heat start Mail send request | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_Heating_Stop_Send_Request` | 0x5C0 | status | [x5C0_LBCMSG5] 0->1 Heat stop Mail send request | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `Batt_Heater_Mail_Send_Request` | 0x5C0 | status | [x5C0_LBCMSG5] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HEATEXIST` | 0x5C0 | status | [x5C0_LBCMSG5] Specifies if battery pack is equipped with heating elements | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_NextWakeupTimeForBatterHeater` | 0x5C0 | minutes | [x5C0_LBCMSG5] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_Diagnosis_Trouble_Code` | 0x5C0 | DTC | [x5C0_LBCMSG5] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_HighLow_Volt_Tim_MIN` | 0x5C0 | times | [x5C0_LBCMSG5] LB_Historical_Data_High_or_Low_Voltage_Times | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_HighLow_Volt_Tim_MAX` | 0x5C0 | times | [x5C0_LBCMSG5] LB_Historical_Data_High_or_Low_Voltage_Times | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_HighLow_Volt_Tim_AVG` | 0x5C0 | times | [x5C0_LBCMSG5] LB_Historical_Data_High_or_Low_Voltage_Times | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_Temp_WakeupPhase_MIN` | 0x5C0 | degC | [x5C0_LBCMSG5] LB_Historical_Data_Temperature_Wakeup_Phase | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_Temp_WakeupPhase_MAX` | 0x5C0 | degC | [x5C0_LBCMSG5] LB_Historical_Data_Temperature_Wakeup_Phase | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_Temp_WakeupPhase_AVG` | 0x5C0 | degC | [x5C0_LBCMSG5] LB_Historical_Data_Temperature_Wakeup_Phase | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_Temperature_MIN` | 0x5C0 | degC | [x5C0_LBCMSG5] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_Temperature_MAX` | 0x5C0 | degC | [x5C0_LBCMSG5] Affects cluster gauge for temperature? | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_Temperature_AVG` | 0x5C0 | degC | [x5C0_LBCMSG5] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_IntegratedCurrentMIN` | 0x5C0 | Ah | [x5C0_LBCMSG5] 2S LB_Historical_Data_Integrated_Current | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_IntegratedCurrentMAX` | 0x5C0 | Ah | [x5C0_LBCMSG5] 2S LB_Historical_Data_Integrated_Current | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_IntegratedCurrentAVG` | 0x5C0 | Ah | [x5C0_LBCMSG5] 2S LB_Historical_Data_Integrated_Current | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_Degr_IntRes_CoeffMIN` | 0x5C0 | % | [x5C0_LBCMSG5] LB_Historical_Data_Degradation_Internal_Resistance_Coefficient | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_Degr_IntRes_CoeffMAX` | 0x5C0 | % | [x5C0_LBCMSG5] LB_Historical_Data_Degradation_Internal_Resistance_Coefficient | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_Degr_IntRes_CoeffAVG` | 0x5C0 | % | [x5C0_LBCMSG5] LB_Historical_Data_Degradation_Internal_Resistance_Coefficient | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_Cell_Voltage_MIN` | 0x5C0 | mV | [x5C0_LBCMSG5] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_Cell_Voltage_MAX` | 0x5C0 | mV | [x5C0_LBCMSG5] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `LB_HistData_Cell_Voltage_AVG` | 0x5C0 | mV | [x5C0_LBCMSG5] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
+| `LB_Output_Power_Limit_Reason` | 0x5BC | Modemask | [x5BC] 000 = Normal 001 = Capacity Drop 010 = LBC Malfunction 011 = High Temperature 100 = Low Temperature 101 = reserved 110 = reserved 111 = reserved | plausible: 2 = power limited because the battery is cold: on in 89-100 % of samples with the coldest sensor at 5-11 C, 1-4 % at 20-21 C. The database calls 2 a battery controller fault, which does not fit |
+| `LB_Capacity_Bal_Complete_Flag` | 0x5BC | Modemask | [x5BC] | never changes: always 0 |
+| `LB_Remain_charge_time_condition` | 0x5BC | Modemask | [x5BC] Mux for LB_Remain_charge_time 00000b = Quick charge 01001b = Normal Charge 200V SOC100% 01010b = Normal Charge 200V SOC80% 10001b = Normal Charge 100V SO | confirmed: 5 = 6 kW, 8 = 3 kW, 11 = slowest (3-pin) cable; 0, 18, 21 and 24 have no time while driving |
+| `LB_Remain_charge_time` | 0x5BC | minutes | [x5BC] 1FFFh is used as \"Unavailable value\" | confirmed as the car's own estimate, minutes; 8191 = no value. Equals 0x5B3 |
+| `LB_Remaining_Charge_Segment` | 0x5BC | dash bars | [x5BC] Charge bars | WRONG PLACE on this car (24 kWh layout): use ChargeBars, all of byte 2 |
+| `LB_Heating_Start_Send_Request` | 0x5C0 | status | [x5C0_LBCMSG5] 0->1 Heat start Mail send request | never changes: always 0 |
+| `LB_Heating_Stop_Send_Request` | 0x5C0 | status | [x5C0_LBCMSG5] 0->1 Heat stop Mail send request | never changes: always 0 |
+| `Batt_Heater_Mail_Send_Request` | 0x5C0 | status | [x5C0_LBCMSG5] | never changes: always 0 |
+| `LB_HEATEXIST` | 0x5C0 | status | [x5C0_LBCMSG5] Specifies if battery pack is equipped with heating elements | never changes: always 0 |
+| `LB_NextWakeupTimeForBatterHeater` | 0x5C0 | minutes | [x5C0_LBCMSG5] | never changes: always 31 |
+| `LB_Diagnosis_Trouble_Code` | 0x5C0 | DTC | [x5C0_LBCMSG5] | never changes: always 0 |
+| `LB_HistData_HighLow_Volt_Tim_MIN` | 0x5C0 | times | [x5C0_LBCMSG5] LB_Historical_Data_High_or_Low_Voltage_Times | never changes: always 0 |
+| `LB_HistData_HighLow_Volt_Tim_MAX` | 0x5C0 | times | [x5C0_LBCMSG5] LB_Historical_Data_High_or_Low_Voltage_Times | never changes: always 0 |
+| `LB_HistData_HighLow_Volt_Tim_AVG` | 0x5C0 | times | [x5C0_LBCMSG5] LB_Historical_Data_High_or_Low_Voltage_Times | never changes: always 0 |
+| `LB_HistData_Temp_WakeupPhase_MIN` | 0x5C0 | degC | [x5C0_LBCMSG5] LB_Historical_Data_Temperature_Wakeup_Phase | plausible: pack temperature when the controller woke up |
+| `LB_HistData_Temp_WakeupPhase_MAX` | 0x5C0 | degC | [x5C0_LBCMSG5] LB_Historical_Data_Temperature_Wakeup_Phase | plausible: pack temperature when the controller woke up |
+| `LB_HistData_Temp_WakeupPhase_AVG` | 0x5C0 | degC | [x5C0_LBCMSG5] LB_Historical_Data_Temperature_Wakeup_Phase | plausible: pack temperature when the controller woke up |
+| `LB_HistData_Temperature_MIN` | 0x5C0 | degC | [x5C0_LBCMSG5] | confirmed: coldest pack sensor, equals LBC 21 04 |
+| `LB_HistData_Temperature_MAX` | 0x5C0 | degC | [x5C0_LBCMSG5] Affects cluster gauge for temperature? | confirmed: warmest pack sensor, equals LBC 21 04. This is the broadcast battery temperature |
+| `LB_HistData_Temperature_AVG` | 0x5C0 | degC | [x5C0_LBCMSG5] | confirmed: average pack temperature, equals LBC 21 04 within 1 C |
+| `LB_HistData_IntegratedCurrentMIN` | 0x5C0 | Ah | [x5C0_LBCMSG5] 2S LB_Historical_Data_Integrated_Current | confirmed: Ah in or out since switch-on, signed (- = used). Follows the added-up current of LBC 21 01 (0.94-1.00 on 12 of 20 trips, same size). It stayed at 0 on the last trip of 31 Dec 2026, so do not rely on it |
+| `LB_HistData_IntegratedCurrentMAX` | 0x5C0 | Ah | [x5C0_LBCMSG5] 2S LB_Historical_Data_Integrated_Current | confirmed: Ah in or out since switch-on, signed (- = used). Follows the added-up current of LBC 21 01 (0.94-1.00 on 12 of 20 trips, same size). It stayed at 0 on the last trip of 31 Dec 2026, so do not rely on it |
+| `LB_HistData_IntegratedCurrentAVG` | 0x5C0 | Ah | [x5C0_LBCMSG5] 2S LB_Historical_Data_Integrated_Current | confirmed: Ah in or out since switch-on, signed (- = used). Follows the added-up current of LBC 21 01 (0.94-1.00 on 12 of 20 trips, same size). It stayed at 0 on the last trip of 31 Dec 2026, so do not rely on it |
+| `LB_HistData_Degr_IntRes_CoeffMIN` | 0x5C0 | % | [x5C0_LBCMSG5] LB_Historical_Data_Degradation_Internal_Resistance_Coefficient | plausible: same as the MAX copy, Hx |
+| `LB_HistData_Degr_IntRes_CoeffMAX` | 0x5C0 | % | [x5C0_LBCMSG5] LB_Historical_Data_Degradation_Internal_Resistance_Coefficient | plausible: equals Hx of LBC 21 01 rounded (27.4 reads 27, 28 briefly); 69-81 on the healthier 2015 and 2017 cars |
+| `LB_HistData_Degr_IntRes_CoeffAVG` | 0x5C0 | % | [x5C0_LBCMSG5] LB_Historical_Data_Degradation_Internal_Resistance_Coefficient | confirmed: state of health, 59 or 60 %. It moves with the Ah figure of LBC 21 01 (59 below about 47.0 Ah) |
+| `LB_HistData_Cell_Voltage_MIN` | 0x5C0 | mV | [x5C0_LBCMSG5] | confirmed: lowest cell within the 40 mV step (median 29 mV off LBC 21 02), slower than the real dip |
+| `LB_HistData_Cell_Voltage_AVG` | 0x5C0 | mV | [x5C0_LBCMSG5] | confirmed: average cell within the 40 mV step (median 17 mV off LBC 21 02) |
 | `ParkingBrakeStatus` | 0x5C5 |  | [x5C5_CLUSTER_GeneralStatus] This is the parking brake (which is foot-operated on AZE0) | confirmed: on for 232,000 samples, never once while moving; the owner says it is foot-operated |
 | `Odometer` | 0x5C5 | km / m | [x5C5_CLUSTER_GeneralStatus] Odo is handled by the cluster display and is transmitted to body control module, AV, and VCM | confirmed: km (0.967 km of wheel speed per step) |
 | `SystemTimeMinutes` | 0x5F9 |  | [x5F9_EV_Timer_Module] Time:minute (0-59) | NOT USABLE: differs from UTC by another amount on other days |
 | `SystemTimeHours` | 0x5F9 |  | [x5F9_EV_Timer_Module] Time:hour (0-23) | NOT USABLE: differs from UTC by another amount on other days |
-| `charge_mode_0OFF_1QC_2NCHG` | 0x5F9 |  | [x5F9_EV_Timer_Module] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `Wakeup` | 0x606 |  | [x606] | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `BCM_ParkingLights` | 0x60D |  | [x60D_BCM_GeneralStatus7] 3 - dim lights 2 - parking lights (first mode on the control) | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `BCM_PassengerDoorOpen` | 0x60D |  | [x60D_BCM_GeneralStatus7] | fits the recordings: never on while moving; which door is which is from the open database, not tested by hand |
-| `BCM_DriverDoorOpen` | 0x60D |  | [x60D_BCM_GeneralStatus7] | fits the recordings: never on while moving; which door is which is from the open database, not tested by hand |
-| `BCM_RearLeftDoorOpen` | 0x60D |  | [x60D_BCM_GeneralStatus7] | unclear: on in 8 % of samples while moving; needs a test by hand |
-| `BCM_RearRightDoorOpen` | 0x60D |  | [x60D_BCM_GeneralStatus7] | fits the recordings: never on while moving; which door is which is from the open database, not tested by hand |
-| `BCM_TrunkOpen` | 0x60D |  | [x60D_BCM_GeneralStatus7] | fits the recordings: never on while moving; not tested by hand |
-| `BCM_FogLights` | 0x60D |  | [x60D_BCM_GeneralStatus7] 1 - fog lights (together with 1-2 bits of the byte #0) TODO: Verify message | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `BCM_VehicleState` | 0x60D | Enumeration | [x60D_BCM_GeneralStatus7] 0 - OFF, 1 - power button is pressed once without brakes. 2 - is sent during the startup sequence before 1 and 3 for 2 seconds 3 - eit | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `BCM_MainBeam` | 0x60D |  | [x60D_BCM_GeneralStatus7] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
+| `charge_mode_0OFF_1QC_2NCHG` | 0x5F9 |  | [x5F9_EV_Timer_Module] | plausible: 2 in two of the seven AC charges, but only with the car switched off; stays 0 when charging with the car on. Use 0x510 ChargeMode |
+| `Wakeup` | 0x606 |  | [x606] | not sent: this frame never appears on this car |
+| `BCM_ParkingLights` | 0x60D |  | [x60D_BCM_GeneralStatus7] 3 - dim lights 2 - parking lights (first mode on the control) | confirmed: 2 = side lights, 3 = dipped headlights too. Agrees with the lamp commands in 0x625 and with labelled 2015/2017 recordings |
+| `BCM_PassengerDoorOpen` | 0x60D |  | [x60D_BCM_GeneralStatus7] | confirmed: front LEFT door, the passenger side here. Same bit for the front left door in labelled 2015/2017 recordings |
+| `BCM_DriverDoorOpen` | 0x60D |  | [x60D_BCM_GeneralStatus7] | confirmed: front RIGHT door, the driver here: the first door opened after switch-off 29 of 35 times. Same bit for the front right door in labelled 2015/2017 recordings |
+| `BCM_RearLeftDoorOpen` | 0x60D |  | [x60D_BCM_GeneralStatus7] | same model: a rear door, side not settled (rear right in the 2015 recording, rear left in the 2017 one). 8 % of its open samples here are while moving. Needs a parked test |
+| `BCM_RearRightDoorOpen` | 0x60D |  | [x60D_BCM_GeneralStatus7] | same model: a rear door, side not settled (rear left in the 2015 recording, rear right in the 2017 one). Never open while moving. Needs a parked test |
+| `BCM_TrunkOpen` | 0x60D |  | [x60D_BCM_GeneralStatus7] | confirmed: boot. Never open while moving; same in labelled 2015/2017 recordings |
+| `BCM_FogLights` | 0x60D |  | [x60D_BCM_GeneralStatus7] 1 - fog lights (together with 1-2 bits of the byte #0) TODO: Verify message | confirmed: fog lights asked for; agrees with the lamp command in 0x625. No labelled test |
+| `BCM_VehicleState` | 0x60D | Enumeration | [x60D_BCM_GeneralStatus7] 0 - OFF, 1 - power button is pressed once without brakes. 2 - is sent during the startup sequence before 1 and 3 for 2 seconds 3 - eit | confirmed: 0 off, 1 accessory, 3 on, 2 for a moment while starting. Same in labelled 2015/2017 recordings |
+| `BCM_MainBeam` | 0x60D |  | [x60D_BCM_GeneralStatus7] | confirmed: main beam; agrees with 0x625 in 99.9 % of samples and with the flash-to-pass recordings |
 | `BCM_LeftTurnSignalFeedback` | 0x60D | On/Off | [x60D_BCM_GeneralStatus7] Not the control, but the actual light | confirmed: the wheel then turns left |
 | `BCM_RightTurnSignalFeedback` | 0x60D | On/Off | [x60D_BCM_GeneralStatus7] Not the control, but the actual light | confirmed: the wheel then turns right |
-| `BCM_HighBeamLights` | 0x60D |  | [x60D_BCM_GeneralStatus7] 1 - high beam lights (together with 1-2 bits of the byte #0) TODO: Verify this | always 0 in the recordings |
-| `BCM_LeftTurnSignalCommand` | 0x60D | On/Off | [x60D_BCM_GeneralStatus7] Control Value | always 0 in the recordings, also while indicating |
-| `BCM_RightTurnSignalCommand` | 0x60D | On/Off | [x60D_BCM_GeneralStatus7] Control Value | always 0 in the recordings, also while indicating |
-| `BCM_DoorLockStatus_DriverDoor` | 0x60D |  | [x60D_BCM_GeneralStatus7] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `BCM_DoorLockStatus_OtherDoors` | 0x60D |  | [x60D_BCM_GeneralStatus7] | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `HeadlightFoglightStatus` | 0x625 |  | [x625_USM_GeneralStatus] 00: Lights off 60: Headlights on 40: Parking Lights on 68:Headlights and fog lights | documented in the open AZE0 database, not yet confirmed on this car, message seen |
-| `NewSignal_0024` | 0xC0000000 |  | VECTOR__INDEPENDENT_SIG_MSG | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `NewSignal_0047` | 0xC0000000 |  | VECTOR__INDEPENDENT_SIG_MSG | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `BCM_RearRightDoorOpene111d` | 0xC0000000 |  | VECTOR__INDEPENDENT_SIG_MSG | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `NewSignal_0089` | 0xC0000000 |  | VECTOR__INDEPENDENT_SIG_MSG | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `RawTemperature2` | 0xC0000000 |  | VECTOR__INDEPENDENT_SIG_MSG | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `GIDStoClusterMaybe` | 0xC0000000 |  | Seems to *somewhat* follow GIDs | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `InverterVehicleSpeedSignal` | 0xC0000000 |  | ???scalar of 0.0725 seems to translate roughly to mph; absolute (always positive) | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `MotorVoltageSignal` | 0xC0000000 |  | ???might be motor volts instead of speed Should this message be connected with the first? | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `InverterVehicleSpeedSignal2` | 0xC0000000 |  | ???scalar of .0091 seems to translate roughly to mph; always positive | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
-| `MotorVoltageSignal2` | 0xC0000000 |  | ??might be motor volts instead of speed Should this message be connected to the above? | documented in the open AZE0 database, not yet confirmed on this car, message not seen |
+| `BCM_HighBeamLights` | 0x60D |  | [x60D_BCM_GeneralStatus7] 1 - high beam lights (together with 1-2 bits of the byte #0) TODO: Verify this | never changes: always 0 in the recordings |
+| `BCM_LeftTurnSignalCommand` | 0x60D | On/Off | [x60D_BCM_GeneralStatus7] Control Value | never changes: always 0 in the recordings, also while indicating |
+| `BCM_RightTurnSignalCommand` | 0x60D | On/Off | [x60D_BCM_GeneralStatus7] Control Value | never changes: always 0 in the recordings, also while indicating |
+| `BCM_DoorLockStatus_DriverDoor` | 0x60D |  | [x60D_BCM_GeneralStatus7] | same model: 1 = locked |
+| `BCM_DoorLockStatus_OtherDoors` | 0x60D |  | [x60D_BCM_GeneralStatus7] | same model: 1 = locked |
+| `HeadlightFoglightStatus` | 0x625 |  | [x625_USM_GeneralStatus] 00: Lights off 60: Headlights on 40: Parking Lights on 68:Headlights and fog lights | confirmed: lamps actually switched on. 0x40 side, 0x20 dipped, 0x10 main beam, 0x08 fog. Dipped goes out while main beam is on |
 

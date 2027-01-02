@@ -1,6 +1,6 @@
 # Addresses published by others for the 2013-2017 Leaf (AZE0)
 
-Searched on 1 January 2027: GitHub projects and the Leaf forums. The car is a 2016 AZE0 with a 30 kWh battery, so
+Searched on 1 and 2 January 2027: GitHub projects and the Leaf forums. The car is a 2016 AZE0 with a 30 kWh battery, so
 sources tested on that model come first. "Our recordings" says whether the address holds on **this** car.
 
 No source is a complete, verified list. Each project says which of its own entries are guesses, and they copy from
@@ -18,8 +18,8 @@ recordings agree.
 | [OVMS](https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3/tree/master/vehicle/OVMS.V3/components/vehicle_nissanleaf) | 24, 30, 40, 62 kWh | In `third_party/`. [PR 1609](https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3/pull/1609) fixes EV-CAN decodes, which our cable can't reach |
 | [Battery-Emulator PR 3017](https://github.com/dalathegreat/Battery-Emulator/pull/3017) | Batteries on a bench | Position of both battery currents |
 | [furdog/leaf_can_filter](https://github.com/furdog/leaf_can_filter) | 2012 ZE0, some AZE0 24 kWh | Notes on charger states |
-| [ukoda/NissanLeafCANData](https://github.com/ukoda/NissanLeafCANData) | Has a 2017 AZE0 folder | Raw recordings only, no decodes for it yet |
-| [mynissanleaf.com: LEAF CANbus decoding](https://mynissanleaf.com/threads/leaf-canbus-decoding-open-discussion.4131/) | Mostly 2011-2013 | Where most of the above began. The site refuses automated reading: only search extracts were seen |
+| [ukoda/NissanLeafCANData](https://github.com/ukoda/NissanLeafCANData) | **2015 and 2017 AZE0** | About 160 recordings by danjulio (CC0), one labelled action per file. No decodes, but the best check there is for doors, lights, wipers, climate and charging |
+| [mynissanleaf.com: LEAF CANbus decoding](https://mynissanleaf.com/threads/leaf-canbus-decoding-open-discussion.4131/) | Mostly 2011-2013 | Where most of the above began. Pages 19-24 read on 2 January 2027 (posts 555-700). Mostly EV-CAN, which our cable can't reach. New for us: the names in Nissan's navigation software (post 700). The separate Car-CAN thread has no signal definitions |
 | leafinfo (git.uninsane.org/java/leafinfo) | 2011-2017 per its summary | Refuses automated reading: not read |
 
 ## Confirmed on this car
@@ -47,14 +47,15 @@ recordings agree.
 | Address | Published as | This car |
 |---|---|---|
 | VCM `22 11 06` | Air con on/off, one byte (OBDb) | Two bytes that vary (`00B0`, `016E`, ...). Meaning open |
-| VCM `22 11 4E` | Charge mode (OBDb) | 0, 2 and 3 seen, 2 and 3 only when standing still. Fits, but not compared with a charge yet |
-| VCM `22 11 0F` | Rear heater (OBDb) | Varies between 94 and B5 hex while driving: not an on/off. Meaning open |
+| VCM `22 11 4E` | Charge mode (OBDb) | 0, 2 and 3 seen, 2 and 3 only when standing still. For the charge mode use `0x510` byte 1 bits 2-0, which is confirmed |
+| VCM `22 11 0F` | Rear heater (OBDb) | A second 12 V reading, see [signal-status.md](signal-status.md) |
 | `0x260` | Motor power | A dash gauge |
 | `0x292` byte 3 | 12 V | Not the 12 V voltage |
 
 ## Published, and not recorded by us yet
 
-Each is a read request to a unit that already answers. They would have to be added to the logger before they can be checked.
+Each is a read request to a unit that already answers. The firmware of 2 January 2027 asks `22 12 48`, `12 61`, `12 62` and LBC `21 61`;
+the rest would have to be added before they can be checked.
 
 | Address | Meaning | Published by | Why it matters |
 |---|---|---|---|
