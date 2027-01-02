@@ -8,9 +8,9 @@ Bytes count from 0. Signals marked * are our own finds; the other names come fro
 
 | State | Signals |
 |---|---|
-| Confirmed on this car | 142 |
-| Settled on another 2015/2017 Leaf, fits here | 30 |
-| Plausible here, nothing exact to compare with | 47 |
+| Confirmed on this car | 145 |
+| Settled on another 2015/2017 Leaf, fits here | 29 |
+| Plausible here, nothing exact to compare with | 48 |
 | Published meaning is wrong here | 15 |
 | Open | 4 |
 | Never changes on this car | 120 |
@@ -37,6 +37,9 @@ Bytes count from 0. Signals marked * are our own finds; the other names come fro
 | 0x239 | `AcceleratorPedal_239`* | bytes 5-6, 10 bits | accelerator pedal, same scale as 0x180 | equals 0x180 (0.999) |
 | 0x239 | `AcceleratorPedalSensor_239`* | bytes 0-1, 10 bits | accelerator pedal, second reading | follows 0x180 (0.998) |
 | 0x239 | `BrakePedal_239`* | byte 4 bit 5 | brake pedal pressed | same as 0x35D |
+| 0x239 | `CruiseButton_239`* | byte 3 bit 0 | cruise on/off button held | cruise goes on within a second, 6 of 6 presses; same in a 2017 recording |
+| 0x239 | `CruiseResPlus`* | byte 3 bit 4 | cruise RES/+ button held, 0.1-0.2 s a press. Does nothing else with cruise off | the set speed goes up (335 presses) |
+| 0x239 | `CruiseSetMinus`* | byte 3 bit 3 | cruise SET/- button held, 0.1-0.2 s a press. Does nothing else with cruise off | the set speed goes down (274 presses) |
 | 0x245 | `MessageCounter_245`* | byte 7 bits 1-0 | message counter 0-3 | counts up message by message |
 | 0x245 | `MessageCounter2_245`* | byte 4 | second message counter, in steps of 5 | confirmed |
 | 0x260 | `AvailableMotorPower` | byte 0 bits 6-0 |  | kW the motor may use now, equals VCM 22 11 44 |
@@ -168,7 +171,6 @@ Bytes count from 0. Signals marked * are our own finds; the other names come fro
 | Frame | Signal | Where | Meaning | How we know |
 |---|---|---|---|---|
 | 0x216 | `Horn_216`* | byte 0 bit 2 | horn of the alarm | pulses with the alarm and panic button |
-| 0x239 | `CruiseButton_239`* | byte 3 bit 0 | cruise on/off button held | cruise switched on and off |
 | 0x245 | `TractionControlOff_245`* | byte 3 bit 0 | traction control switched off | agrees with 0x354 |
 | 0x351 | `NotReady_351`* | byte 5 bit 1 | switched on but not ready to drive | comes on when switched on without the brake pedal, off at switch-off |
 | 0x351 | `LockRequest`* | byte 1 bit 6 | doors being locked | key fob, door button and automatic locking |
@@ -227,6 +229,7 @@ Bytes count from 0. Signals marked * are our own finds; the other names come fro
 | 0x351 | `PressBrakeHint`* | byte 5 bit 3 | waiting for the brake pedal | only while standing, goes off as the brake pedal is pressed (about half of 31 times) |
 | 0x354 | `ABSinRegulation`* | byte 6 bit 6 | ABS working, name from Nissan's navigation software | on in a handful of samples; meaning from Nissan's navigation software |
 | 0x358 | `InsideBuzzer`* | byte 4 bit 7 | buzzer and bulb test | on for 1 s at every start, and while the tyre warning is on (0.95) |
+| 0x35D | `FrontWasher`* | byte 2 bit 0 | front windscreen washer | 6 times, about 1.1 s each, the front wipers start right after. The rear washer and rear wiper do not show on this cable (10 presses on 2 Jan 2027, and a 2017 recording) |
 | 0x385 | `TirePressure1` | byte 2 |  | pressure confirmed, wheel not: see tyre_2_psi. Needs a parked test |
 | 0x385 | `TirePressure3` | byte 4 |  | pressure confirmed, wheel not: see tyre_4_psi. Needs a parked test |
 | 0x385 | `TirePressure4` | byte 5 |  | pressure confirmed, wheel not: see tyre_5_psi. Needs a parked test |

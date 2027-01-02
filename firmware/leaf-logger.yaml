@@ -48,6 +48,11 @@ esphome:
     - leaf_poll.h
     - leaf_log.h
     - leaf_status.h
+    - leaf_art.h
+    - leaf_gfx.h
+    - leaf_range.h
+    - leaf_ui.h
+    - leaf_screen.h
   on_boot:
     # After the I2C bus is up (1000), before the display starts (800): backlight, LCD reset, and the
     # Grove 5 V for the CAN and GPS units.
@@ -67,13 +72,23 @@ esphome:
     # its D/C pin (G35, shared with the card) before the card is touched.
     - priority: -50
       then:
-        - lambda: leaf_log::setup("${log_url}", "${name}");
+        - lambda: |-
+            leaf_screen::setup(id(lcd), id(bus_int), "${fw_version}");
+            leaf_log::setup("${log_url}", "${name}");
     - priority: -100
       then:
         # Not straight away: an update installed within ~1 minute of boot that then resets is rolled
         # back by the bootloader, so the running image must prove itself first.
         - delay: 60s
         - script.execute: check_update
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+# The start-up film
+leaf_film:
 
 esp32:
   board: esp32-s3-devkitc-1
@@ -131,7 +146,8 @@ wifi:
 
 captive_portal:
 
-# Internal I2C: AXP2101 power chip (0x34), AW9523 IO expander (0x58). Only leaf_power.h uses it.
+# Internal I2C: AXP2101 power chip (0x34), AW9523 IO expander (0x58), both used by leaf_power.h; FT6336 touch
+# chip (0x38), read by leaf_screen.h.
 i2c:
   - id: bus_int
     sda: GPIO12
@@ -149,28 +165,6 @@ spi:
     mosi_pin: GPIO37
     interface: hardware
 
-font:
-  - file: "gfonts://Roboto"
-    id: font_small
-    size: 18
-  - file: "gfonts://Roboto@700"
-    id: font_big
-    size: 24
-  - file: "gfonts://Roboto@700"
-    id: font_huge
-    size: 56
-    glyphs: "0123456789-."
-
-color:
-  - id: c_ok
-    hex: "4ADE80"
-  - id: c_warn
-    hex: "FBBF24"
-  - id: c_bad
-    hex: "F87171"
-  - id: c_grey
-    hex: "A0A0A0"
-
 display:
   # As ESPHome's CoreS3 device page (esphome-devices, M5Stack-CoreS3): mipi_spi, model M5CORE.
   # The real LCD reset is AW9523 P1_1, pulsed in leaf_power.h before this starts; the model's default
@@ -184,133 +178,14 @@ display:
     reset_pin: GPIO10
     invert_colors: true
     data_rate: 40MHz
-    # drawn from the 250 ms interval below, only while the SD card isn't using the bus
+    # Drawn by leaf_screen.h (interval below), which sends its own pictures straight to the screen. The empty lambda
+    # only stops ESPHome from showing its test card; its own picture buffer is not used, so it is kept small.
+    buffer_size: 12.5%
     update_interval: never
+    auto_clear_enabled: false
     lambda: |-
-      auto white = Color(255, 255, 255);
-      auto black = Color(0, 0, 0);
-      it.fill(black);
-      it.print(8, 2, id(font_big), white, "Leaf Logger");
-      it.printf(312, 8, id(font_small), id(c_grey), TextAlign::TOP_RIGHT, "%s", "${fw_version}");
-      int y = 36;
-      const int dy = 22;
-      if (wifi::global_wifi_component->is_connected()) {
-        // signal: -67 dBm or better is solid, -75 still works, below that uploads start failing
-        int rssi = wifi::global_wifi_component->wifi_rssi();
-        Color wc = rssi >= -67 ? id(c_ok) : rssi >= -75 ? id(c_warn) : id(c_bad);
-        const char *ww = rssi >= -67 ? "good" : rssi >= -75 ? "fair" : "weak";
-        it.printf(8, y, id(font_small), wc, "Wi-Fi %d dBm %s  %s", rssi, ww, id(wifi_ssid).state.c_str());
-      } else {
-        it.print(8, y, id(font_small), id(c_bad), "Wi-Fi: not connected");
-      }
-      y += dy;
-      {
-        // SD card and cloud sync: files waiting, upload progress, or synced
-        char sd[64];
-        int c = leaf_log::screen_line(sd, sizeof(sd));
-        it.print(8, y, id(font_small), c == 1 ? id(c_ok) : c == 2 ? id(c_warn) : c == 3 ? id(c_bad) : id(c_grey), sd);
-      }
-      y += dy;
-      if (leaf_can::frames == 0 && leaf_carlog::have_last_)
-        it.printf(8, y, id(font_small), id(c_warn), "CAN: none now; car session saved (%u IDs)",
-                  (unsigned) leaf_carlog::last_.n);
-      else
-        it.printf(8, y, id(font_small), leaf_can::active() ? id(c_ok) : id(c_warn), "CAN: %s, %.0f/s, %u IDs",
-                  leaf_can::active() ? "receiving" : (leaf_can::frames ? "quiet" : "no frames yet"),
-                  leaf_can::frames_per_s, (unsigned) leaf_can::ids_seen);
-      y += dy;
-      // while the car is on, the bottom half shows the heater, so the GPS gets this one line instead
-      const bool car_on = leaf_can::active();
-      int r = leaf_gps::signal_rating();
-      if (strcmp(leaf_power::grove_status, "on") != 0)
-        it.printf(8, y, id(font_small), id(c_bad), "Grove 5V: %s (CAN and GPS unpowered)", leaf_power::grove_status);
-      else if (car_on)
-        it.printf(8, y, id(font_small), r == 3 ? id(c_ok) : r == 2 ? id(c_warn) : id(c_bad), "GPS: %s, %d satellites, %s dB",
-                  leaf_gps::has_fix() ? "fix" : "no fix", leaf_gps::sats,
-                  std::isnan(leaf_gps::snr_avg10) ? "-" : str_sprintf("%.0f", leaf_gps::snr_avg10).c_str());
-      else
-        it.printf(8, y, id(font_small), id(c_grey), "Cloud: %u sent, %u failed", (unsigned) leaf_status::posts_ok,
-                  (unsigned) leaf_status::posts_fail);
+      (void) it;
 
-      if (car_on) {
-        // ---- heater panel (car on). The car reports the climate system's power (heater + air con);
-        // rear window, seat heaters, lights, wipers and radio aren't reported one by one, only their
-        // total, which shows while parked (whole-car battery power minus heater).
-        float hk = leaf_can::climate_kw;
-        bool hv = !std::isnan(hk);
-        bool hon = hv && hk >= 0.25f;
-        Color band = !hon ? Color(64, 64, 64) : hk <= 0.5f ? id(c_ok) : hk <= 1.5f ? id(c_warn) : id(c_bad);
-        Color fg = hon ? black : white;
-        it.filled_rectangle(0, 128, 320, 58, band);
-        if (hv) it.printf(8, 157, id(font_huge), fg, TextAlign::CENTER_LEFT, "%.1f", hk);
-        else it.print(8, 157, id(font_huge), fg, TextAlign::CENTER_LEFT, "-");
-        it.print(hv && hk >= 10 ? 140 : 112, 166, id(font_small), fg, "kW");
-        it.print(312, 132, id(font_big), fg, TextAlign::TOP_RIGHT, "HEATER");
-        it.print(312, 162, id(font_small), fg, TextAlign::TOP_RIGHT,
-                 !hv ? "no reading" : !hon ? "off" : hk <= 0.5f ? "low" : hk <= 1.5f ? "medium" : "high");
-        // In range: the car uses about 0.15 kWh per km (measured Dec 2026 at 50-70 km/h), so the
-        // heater costs 1 km of range every 9 / kW minutes. The battery supplies about 1.2 x the car's heater figure.
-        if (hon) {
-          float m = 9.0f / (hk * 1.2f);
-          std::string ms = m < 10 && fabsf(m - roundf(m)) >= 0.05f ? str_sprintf("%.1f", m) : str_sprintf("%.0f", m);
-          it.printf(8, 192, id(font_small), white, "Uses 1 km of range every %s min", ms.c_str());
-        } else if (hv) {
-          it.print(8, 192, id(font_small), id(c_grey), "Heater off: no range used");
-        }
-        bool fresh = !std::isnan(leaf_log::batt_kw) && leaf_log::batt_fresh();
-        float mk = leaf_can::motor_kw, sp = leaf_gps::speed_kmh;
-        bool parked = (std::isnan(mk) || fabsf(mk) < 0.1f) && (std::isnan(sp) || sp < 2);
-        if (fresh && parked)
-          it.printf(8, 216, id(font_small), id(c_grey), "Lights, radio, demist etc: %.1f kW",
-                    std::max(0.0f, leaf_log::batt_kw - (hv ? hk * 1.2f : 0.0f)));
-        else if (fresh)
-          it.printf(8, 216, id(font_small), id(c_grey), "Whole car now: %.1f kW", (float) leaf_log::batt_kw);
-      } else {
-      // ---- GPS signal panel: colour band, numbers, one bar per satellite (strongest first)
-      Color band = r == 3 ? id(c_ok) : r == 2 ? id(c_warn) : id(c_bad);
-      const char *word = r == 3 ? "GOOD" : r == 2 ? "FAIR" : r == 1 ? "WEAK" : (leaf_gps::found ? "NO SIGNAL" : "NO GPS");
-      // band y128..186: big number = 10 s average of the 4 strongest satellites (dB-Hz)
-      it.filled_rectangle(0, 128, 320, 58, band);
-      if (std::isnan(leaf_gps::snr_avg10) || leaf_gps::tracked == 0)
-        it.print(8, 157, id(font_huge), black, TextAlign::CENTER_LEFT, "--");
-      else
-        it.printf(8, 157, id(font_huge), black, TextAlign::CENTER_LEFT, "%.0f", leaf_gps::snr_avg10);
-      it.print(96, 166, id(font_small), black, "dB");
-      it.printf(312, 132, id(font_big), black, TextAlign::TOP_RIGHT, "%s", word);
-      it.printf(312, 162, id(font_small), black, TextAlign::TOP_RIGHT, "%s  %d strong",
-                leaf_gps::has_fix() ? "FIX" : "no fix", leaf_gps::strong30);
-      it.printf(8, 188, id(font_small), white, "%d used / %d heard   HDOP %s", leaf_gps::sats, leaf_gps::tracked,
-                std::isnan(leaf_gps::hdop) || leaf_gps::hdop > 50 ? "-" : str_sprintf("%.1f", leaf_gps::hdop).c_str());
-      {
-        // one bar per satellite, strongest first; 30 px = 50 dB, grey line at 35 dB
-        const int base = 239, hmax = 30, n = leaf_gps::tracked < 16 ? leaf_gps::tracked : 16;
-        for (int i = 0; i < n; i++) {
-          int v = leaf_gps::snr_sorted[i];
-          int h = v * hmax / 50;
-          if (h > hmax) h = hmax;
-          if (h < 2) h = 2;
-          Color c = v >= 35 ? id(c_ok) : v >= 30 ? id(c_warn) : id(c_bad);
-          it.filled_rectangle(i * 20 + 1, base - h, 18, h, c);
-        }
-        it.line(0, base - 35 * hmax / 50, 319, base - 35 * hmax / 50, id(c_grey));
-      }
-      }
-
-      // ---- wire tester overlay, only while a test hole is connected
-      {
-        const char *label[3] = {"22", "24", "26"};
-        bool on[3] = {id(wire_a).state, id(wire_b).state, id(wire_c).state};
-        if (on[0] || on[1] || on[2]) {
-          it.filled_rectangle(0, 128, 320, 112, black);
-          it.print(160, 132, id(font_small), white, TextAlign::TOP_CENTER, "WIRE TEST");
-          for (int i = 0; i < 3; i++) {
-            int x = 4 + i * 106;
-            if (on[i]) it.filled_rectangle(x, 160, 100, 76, id(c_ok));
-            else it.rectangle(x, 160, 100, 76, id(c_grey));
-            it.print(x + 50, 198, id(font_big), on[i] ? black : id(c_grey), TextAlign::CENTER, label[i]);
-          }
-        }
-      }
 # Status page on the home Wi-Fi: http://leaf-logger.local/
 web_server:
   port: 80
@@ -349,13 +224,10 @@ interval:
           });
           leaf_can::frames = leaf_log::can_frames;
           leaf_can::last_frame_ms = leaf_log::can_last_ms;
-  - interval: 250ms
+  # Screen and touch (leaf_screen.h)
+  - interval: 10ms
     then:
-      - lambda: |-
-          if (leaf_log::screen_try()) {
-            id(lcd).update();
-            leaf_log::screen_done();
-          }
+      - lambda: leaf_screen::tick();
   - interval: 1s
     then:
       - lambda: |-
@@ -363,6 +235,31 @@ interval:
           leaf_carlog::tick();
           leaf_gps::update_signal();
           leaf_log::wifi_up = wifi::global_wifi_component->is_connected();
+          leaf_screen::second();
+          {
+            // the Logger page: one line each, 1 = good, 2 = warning, 3 = bad
+            using leaf_screen::line;
+            // -67 dBm or better is solid, -75 still works, below that uploads start failing
+            int rssi = leaf_log::wifi_up ? wifi::global_wifi_component->wifi_rssi() : 0;
+            if (leaf_log::wifi_up) line(0, rssi >= -67 ? 1 : rssi >= -75 ? 2 : 3, "Wi-Fi  %d dBm, %s", rssi, rssi >= -67 ? "good" : rssi >= -75 ? "fair" : "weak");
+            else line(0, 3, "Wi-Fi  not connected");
+            char sd[40];
+            int c = leaf_log::screen_line(sd, sizeof(sd));
+            line(1, c, "%s", sd);
+            if (leaf_can::active()) line(2, 1, "Car  %.0f messages a second", leaf_can::frames_per_s);
+            else line(2, 2, leaf_can::frames ? "Car  quiet, switched off?" : "Car  nothing heard yet");
+            int r = leaf_gps::signal_rating();
+            line(3, r == 3 ? 1 : r == 2 ? 2 : 3, "GPS  %s, %d satellites", leaf_gps::has_fix() ? "fixed" : "no fix", leaf_gps::sats);
+            bool grove = strcmp(leaf_power::grove_status, "on") == 0;
+            line(4, grove ? 1 : 3, "CAN and GPS power  %.18s", leaf_power::grove_status);
+            line(5, 0, "Cloud  %u sent, %u failed", (unsigned) leaf_status::posts_ok, (unsigned) leaf_status::posts_fail);
+            // wire tester
+            if (id(wire_a).state || id(wire_b).state || id(wire_c).state) {
+              char w[40];
+              snprintf(w, sizeof(w), "Wire test: hole%s%s%s", id(wire_a).state ? " 22" : "", id(wire_b).state ? " 24" : "", id(wire_c).state ? " 26" : "");
+              leaf_screen::hint_(w, 1500);
+            }
+          }
           // wall clock for the log: GPS time, else the internet clock
           uint32_t now = millis();
           if (leaf_gps::rmc_unix != 0 && now - leaf_gps::rmc_ms < 3000) {
@@ -446,6 +343,9 @@ script:
                       level: WARN
                       tag: update
                       format: "Firmware update starting"
+                  # the screen stands still while it downloads (1 to 4 minutes)
+                  - lambda: leaf_screen::hint_("Installing an update", 300000);
+                  - delay: 500ms
                   - update.perform:
                       id: fw_update
 

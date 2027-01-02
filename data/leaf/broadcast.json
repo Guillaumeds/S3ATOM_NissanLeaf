@@ -1210,7 +1210,35 @@
      "offset": 0,
      "unit": "",
      "comment": "cruise on/off button held",
-     "check": "same model: cruise switched on and off",
+     "check": "confirmed: cruise goes on within a second, 6 of 6 presses; same in a 2017 recording",
+     "ours": true
+    },
+    {
+     "name": "CruiseResPlus",
+     "mux": null,
+     "start": 28,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "cruise RES/+ button held, 0.1-0.2 s a press. Does nothing else with cruise off",
+     "check": "confirmed: the set speed goes up (335 presses)",
+     "ours": true
+    },
+    {
+     "name": "CruiseSetMinus",
+     "mux": null,
+     "start": 27,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "cruise SET/- button held, 0.1-0.2 s a press. Does nothing else with cruise off",
+     "check": "confirmed: the set speed goes down (274 presses)",
      "ours": true
     }
    ],
@@ -2774,7 +2802,7 @@
      "scale": 1.0,
      "offset": 0.0,
      "unit": "",
-     "check": "see FrontWiper"
+     "check": "see FrontWiper, FrontWasher"
     },
     {
      "name": "Unknown_35D_3",
@@ -2890,6 +2918,20 @@
      "unit": "",
      "comment": "front wipers asked for: 0 off, 6 low, 7 high. Nissan calls it FrontWipingRequest",
      "check": "confirmed: agrees with the wiper relays in 0x625; stepped through in a 2017 recording",
+     "ours": true
+    },
+    {
+     "name": "FrontWasher",
+     "mux": null,
+     "start": 16,
+     "len": 1,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "front windscreen washer",
+     "check": "plausible: 6 times, about 1.1 s each, the front wipers start right after. The rear washer and rear wiper do not show on this cable (10 presses on 2 Jan 2027, and a 2017 recording)",
      "ours": true
     },
     {
