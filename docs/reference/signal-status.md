@@ -8,7 +8,7 @@ Bytes count from 0. Signals marked * are our own finds; the other names come fro
 
 | State | Signals |
 |---|---|
-| Confirmed on this car | 145 |
+| Confirmed on this car | 146 |
 | Settled on another 2015/2017 Leaf, fits here | 29 |
 | Plausible here, nothing exact to compare with | 48 |
 | Published meaning is wrong here | 15 |
@@ -92,6 +92,7 @@ Bytes count from 0. Signals marked * are our own finds; the other names come fro
 | 0x510 | `OutsideAmbientTemperature` | byte 7 |  | / 2 - 40 = C, same as VCM 22 11 5D |
 | 0x510 | `ChargeMode` | byte 1 bits 2-0 |  | 0 not charging, 2 AC charge (7 sessions), 3 fast charge (31 Dec 2026). 1 = 120 V charge in labelled 2015/2017 recordings |
 | 0x510 | `IntegratedPowerConsumptionAc` | byte 1 bits 7-3 |  | energy meter of heater and air con, 0.02 Wh per count (0.0197 measured against the climate power), wraps 30 to 0, 31 = no value |
+| 0x510 | `ChargeLockSwitch`* | byte 4 bits 2-1 | charge connector lock switch: 3 middle (unlocked), 1 auto, 2 lock. It stays where it is put | confirmed 2 Jan 2027: auto and lock in turn, five times each, and the same codes in a labelled 2017 recording. Never moved while driving before that |
 | 0x54A | `AmbientTempAC` | byte 7 |  | raw - 40 = C, within about 1 C of 0x510 |
 | 0x54A | `ClimateRunning_54A`* | byte 3 bit 2 | 0 climate off, 1 running | equals 0x54B, 99 % or more; the labelled US cars have it the other way round |
 | 0x54B | `FanRunning`* | byte 3 bit 4 | climate running | same as 0x54A byte 3 bit 2 |

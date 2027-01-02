@@ -3770,6 +3770,20 @@
      "check": "plausible: 0-15, changes with driving style; not compared with the dash"
     },
     {
+     "name": "ChargeLockSwitch",
+     "mux": null,
+     "start": 34,
+     "len": 2,
+     "byte_order": "motorola",
+     "signed": false,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "comment": "charge connector lock switch: 3 middle (unlocked), 1 auto, 2 lock. It stays where it is put",
+     "check": "confirmed 2 Jan 2027: auto and lock in turn, five times each, and the same codes in a labelled 2017 recording. Never moved while driving before that",
+     "ours": true
+    },
+    {
      "name": "ChargeState_510",
      "mux": null,
      "start": 51,
