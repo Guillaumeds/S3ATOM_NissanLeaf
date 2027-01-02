@@ -2,7 +2,7 @@
 //
 // Touch:  tap or swipe left   next page, and stay there
 //         swipe right         the page before
-//         the charge plug lock switch on the dash: auto side = next, lock side = the page before (car on, not charging)
+//         the charge plug lock switch on the dash: auto side = next, lock side = the page before
 //         hold                let the pages change by themselves every 5 s (remembered after a restart)
 // The film sits between the last page and the first, in both directions; a tap or swipe skips it.
 //
@@ -20,6 +20,7 @@
 #include "esphome/components/display/display.h"
 #include "esphome/components/i2c/i2c_bus.h"
 #include "esphome/core/hal.h"
+#include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 #include "leaf_can.h"
 #include "leaf_gps.h"
@@ -62,6 +63,14 @@ static void push_(const uint16_t *pic) {
   }
   all_ = false;
 }
+static void push_film_(const uint16_t *pic) {            // whole picture, already in the screen's byte order: no compare, no copy
+  for (int y = 0; y < H; y += STRIP) {
+    memcpy(strip_, pic + y * W, W * STRIP * 2);
+    lcd_->draw_pixels_at(0, y, W, STRIP, (const uint8_t *) strip_, esphome::display::COLOR_ORDER_RGB,
+                         esphome::display::COLOR_BITNESS_565, true, 0, 0, 0);
+  }
+  all_ = true;                                           // shown_ no longer matches the screen
+}
 static void push_slide_(int off) {                       // off = how much of the old page still shows
   static uint16_t row[W * STRIP];
   for (int y = 0; y < H; y += STRIP) {
@@ -85,6 +94,7 @@ static const int SLOTS = 6;
 static Slot slots_[SLOTS] = {};
 static volatile bool film_on_ = false, film_start_ = false, film_idle_ = true;
 static volatile int film_now_ = -1;                      // picture the clock is at
+static esphome::HighFrequencyLoopRequester film_loop_;
 static uint32_t film_ms_ = 0, film_asked_ = 0;
 static int film_frames_ = 0, film_fps_ = 20, film_drawn_ = 0;
 
@@ -92,7 +102,7 @@ static uint32_t film_at_(int i) { uint32_t v; memcpy(&v, leaf_film_start + 8 + 4
 
 static void film_task_(void *) {
   jpeg_dec_config_t cfg = DEFAULT_JPEG_DEC_CONFIG();
-  cfg.output_type = JPEG_PIXEL_FORMAT_RGB565_LE;
+  cfg.output_type = JPEG_PIXEL_FORMAT_RGB565_BE;
   jpeg_dec_handle_t dec = nullptr;
   for (;;) {
     if (!film_start_) { film_idle_ = true; vTaskDelay(pdMS_TO_TICKS(20)); continue; }
@@ -136,6 +146,7 @@ static bool film_play_(uint8_t then) {
   leaf_log::card_hold_ms = film_asked_;                  // the card shares the screen's wires: let it wait
   leaf_log::card_hold = true;
   film_on_ = film_start_ = true;
+  film_loop_.start();                                    // no pauses in the main loop meanwhile
   return true;
 }
 static void go_(uint8_t p, bool slide, bool back = false);
@@ -144,6 +155,7 @@ static void film_end_(int to = -1) {
   leaf_status::film_shown = film_drawn_;
   leaf_status::film_total = film_frames_;
   film_on_ = film_start_ = false;
+  film_loop_.stop();
   leaf_log::card_hold = false;
   go_(to < 0 ? after_film_ : to, false);
 }
@@ -162,7 +174,7 @@ static void film_tick_(uint32_t now) {
   for (auto &k : slots_) if (k.full && k.frame <= at && (best == nullptr || k.frame > best->frame)) best = &k;
   if (best == nullptr || !leaf_log::screen_try()) return;
   const uint32_t t0 = esphome::millis();
-  push_(best->px);
+  push_film_(best->px);
   leaf_log::screen_done();
   leaf_status::push_ms = (int) (esphome::millis() - t0);
   film_drawn_++;
@@ -245,10 +257,8 @@ static void tick() {
     const bool on = leaf_can::flick > 0;
     leaf_can::flick = 0;
     leaf_status::flicks++;
-    if (leaf_log::car_mode != leaf_poll::CHARGING) {
-      by_hand_();
-      if (on) next_(); else before_();
-    }
+    by_hand_();
+    if (on) next_(); else before_();
   }
   if (film_on_) { film_tick_(now); return; }
   if (hint_until_ != 0 && (int32_t) (now - hint_until_) > 0) { hint_until_ = 0; model.hint[0] = 0; draw_ms_ = 0; }
