@@ -9,6 +9,7 @@
 //   0x510 (100 ms) climate power (heater + air con, the high-voltage part only): byte 3 bits 1-6 x0.25 kW, the
 //                  car's own estimate. The battery supplies about 1.2 x that.
 //   0x284 (20 ms)  speed: bytes 4-5 / 100 km/h (0.7 % under GPS)
+//   0x355          bytes 2-3 / 100 km/h: the speed the dash shows, 1.12 x real (80 shown = 71 real); 65535 = no value
 //   0x5BC          gids (energy left): top 10 bits of bytes 0-1, only when byte 5 bit 4 = 0; 1023 = no value
 //   0x510 byte 2   high half: energy counter of the other 12 V loads, 0.02 Wh a count, wraps at 15. 0.34 kW on
 //                  average both standing and driving, as battery power minus heater says when standing (0.37 kW).
@@ -26,6 +27,7 @@ static std::bitset<2048> seen_std;
 static uint32_t ids_seen = 0;
 static float motor_rpm = NAN, motor_kw = NAN, climate_kw = NAN;
 static float speed_kmh = NAN, gids = NAN, other_kw = NAN;
+static float dash_kmh = NAN;   // as shown to the driver
 static float push_ms2 = NAN;   // 0x292, average of the last second
 static int32_t push_sum_ = 0, push_n_ = 0;
 static int other_last_ = -1;
@@ -57,6 +59,10 @@ static void on_frame(uint32_t id, const uint8_t *x, uint8_t n) {
     if (raw != 4095) { push_sum_ += raw - 2028; push_n_++; }
   }
   if (id == 0x284 && n >= 6) speed_kmh = ((x[4] << 8) | x[5]) / 100.0f;
+  if (id == 0x355 && n >= 4) {
+    int v = (x[2] << 8) | x[3];
+    dash_kmh = v == 0xFFFF ? NAN : v / 100.0f;
+  }
   if (id == 0x5BC && n >= 6 && !(x[5] & 0x10)) {
     int g = (x[0] << 2) | (x[1] >> 6);
     if (g < 1000) gids = g;
@@ -77,7 +83,7 @@ static void tick() {
     other_ms_ = now;
   }
   if (now - last_frame_ms > 5000) {
-    motor_rpm = motor_kw = climate_kw = speed_kmh = other_kw = NAN;
+    motor_rpm = motor_kw = climate_kw = speed_kmh = dash_kmh = other_kw = NAN;
     other_last_ = -1;
   }
 }
