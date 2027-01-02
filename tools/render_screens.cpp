@@ -24,7 +24,7 @@ int main(int argc, char **argv) {   // OUTDIR SECOND...
     leaf_range::In in{v, k, mk, cl, NAN, g, mv};
     e.step(in, 1); t.step(e, v, 1); sl.step(v, al, 1);
     if (mv != last) { cc.add(mv, e.batt_kw); last = mv; }
-    m.car_on = true; m.v_kmh = v; m.slope = sl.percent(); m.gids = g; m.soc = soc; m.cap_ah = ah; m.cell_mv = mv; m.cell_no = no;
+    m.car_on = true; m.v_kmh = v; m.v_dash = v * 1.12f; m.slope = sl.percent(); m.gids = g; m.soc = soc; m.cap_ah = ah; m.cell_mv = mv; m.cell_no = no;
     m.advice = leaf_range::advise(e, m.slope, cc.kw()); n++;
     if (getenv("TRACE") && n % 90 == 0) printf("%.1f km  v %.0f  slope %.1f  drive %.1f  left %.0f km  cap %.0f kW  best %.0f quick %.0f far %.0f %s\n", t.km, v, m.slope, e.drive_kw, e.km, m.advice.cap_kw, m.advice.best, m.advice.quick, m.advice.far, e.weak ? "WEAK" : "");
     if (const char *from = getenv("PLAY")) {   // PLAY=second: 20 pictures a second, each page for 3 s, sliding between them
