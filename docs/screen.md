@@ -42,6 +42,7 @@ Code: `firmware/leaf_range.h` (plain C++). Checked on the drives of 12-31 Decemb
 
 - `leaf_ui.h` the pages, `leaf_gfx.h` the drawing, `leaf_art.h` letters and logo (`tools/gen_screen_art.py`),
   `leaf_screen.h` film, touch and sending pictures to the screen. `tools/render_screens.sh` draws the pages on a PC.
+- The film is decoded by Espressif's `esp_new_jpeg` (the decoder in the chip's ROM managed only 9-13 pictures a second).
 - The film is `firmware/components/leaf_film/serendipity.bin`, 160 JPEGs at 20 a second (1.5 MB). To make it again
   (`npm pack three@0.170.0`, unpacked in THREE):
   `python3 tools/splash/shapes.py OUT/shapes.json; node tools/splash/film.js OUT THREE 20 3; python3 tools/splash/pack.py OUT 3 20 firmware/components/leaf_film/serendipity.bin`

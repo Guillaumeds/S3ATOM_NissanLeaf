@@ -50,6 +50,7 @@ esphome:
     - leaf_status.h
     - leaf_art.h
     - leaf_gfx.h
+    - range_formula.h
     - leaf_range.h
     - leaf_ui.h
     - leaf_screen.h
