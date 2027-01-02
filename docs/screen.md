@@ -1,8 +1,9 @@
 # The logger's screen
 
 At power-on the Serendipity film plays (8 s), then the pages. **Tap** or **swipe left**: next page. **Swipe right**:
-the page before. **RES/+** and **SET/-** on the steering wheel do the same as the swipes
-while cruise control is off (listening only, `0x239`). **Hold**: the pages change by themselves every 5 s, until the next tap or swipe. The whole film plays
+the page before. The **charge plug lock switch**
+on the dash does the same: to auto = next, to lock = the one before; back to the middle does nothing. Ignored while
+charging (listening only, `0x510`). **Hold**: the pages change by themselves every 5 s, until the next tap or swipe. The whole film plays
 between the last page and the first, in either direction; a tap or swipe skips it.
 
 **Speeds are the ones the dashboard shows** (`0x355` bytes 2-3, 1.12 x the real speed: 80 shown is 71 real), so they can
