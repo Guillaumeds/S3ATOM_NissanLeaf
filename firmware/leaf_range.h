@@ -210,7 +210,8 @@ static Advice advise(const Est &e, float slope, float cap_kw) {
     const float hill = std::isnan(slope) ? 0 : slope * SLOPE_WH;
     a.cap = 130;
     while (a.cap > 30 && ((e.style * Est::road(a.cap) + hill) * a.cap + aux_w) / 1000 > cap_kw) a.cap -= 1;
-    if (a.cap < a.best) { a.best = a.cap; a.held = true; a.saving = false; }
+    if (a.cap < a.best) { a.best = fmaxf(50.0f, a.cap);   // slower than 50 would be a hazard: the kW figure says the rest
+      a.held = true; a.saving = false; }
   }
   return a;
 }

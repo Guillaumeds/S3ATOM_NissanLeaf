@@ -27,6 +27,24 @@ int main(int argc, char **argv) {   // OUTDIR SECOND...
     m.car_on = true; m.v_kmh = v; m.slope = sl.percent(); m.gids = g; m.soc = soc; m.cap_ah = ah; m.cell_mv = mv; m.cell_no = no;
     m.advice = leaf_range::advise(e, m.slope, cc.kw()); n++;
     if (getenv("TRACE") && n % 90 == 0) printf("%.1f km  v %.0f  slope %.1f  drive %.1f  left %.0f km  cap %.0f kW  best %.0f quick %.0f far %.0f %s\n", t.km, v, m.slope, e.drive_kw, e.km, m.advice.cap_kw, m.advice.best, m.advice.quick, m.advice.far, e.weak ? "WEAK" : "");
+    if (const char *from = getenv("PLAY")) {   // PLAY=second: 20 pictures a second, each page for 3 s, sliding between them
+      int q = n - atoi(from);
+      if (q >= 0 && q < N_PAGES * 3) {
+        static std::vector<uint16_t> old(W * H);
+        for (int k = 0; k < 20; k++) {
+          static int f = 0;
+          if (k % 2 == 0) draw(m, (Page) (q / 3));
+          std::vector<uint16_t> now = a;
+          static const int OFF[4] = {200, 110, 50, 14};
+          int st = (q % 3) * 20 + k;
+          if (q >= 3 && st < 4) for (int y = 0; y < H; y++) { memcpy(&a[y * W], &old[y * W + W - OFF[st]], OFF[st] * 2); memcpy(&a[y * W + OFF[st]], &now[y * W], (W - OFF[st]) * 2); }
+          char name[32]; snprintf(name, sizeof(name), "/p%04d.ppm", f++);
+          save(std::string(argv[1]) + name);
+          a = now;
+        }
+        if (q % 3 == 2) old = a;
+      }
+    }
     for (int i = 2; i < argc; i++) if (atoi(argv[i]) == n)
       for (int p = 0; p < N_PAGES; p++) { for (int q = 0; q < 12; q++) draw(m, (Page) p); save(std::string(argv[1]) + "/s" + argv[i] + "_" + std::to_string(p) + ".ppm"); }
   }

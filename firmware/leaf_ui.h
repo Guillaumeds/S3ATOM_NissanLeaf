@@ -86,8 +86,8 @@ static void frame(const Model &m, Page p) {
 
 static void banner(const char *s, Rgb c) {   // over the page dots
   int w = width(art::TXT, s) + 30;
-  panel(160 - w / 2, 213, w, 26, 13, c);
-  text(art::TXT, 160, 232, s, {10, 14, 18}, CENTER);
+  panel(160 - w / 2, 216, w, 24, 12, c);
+  text(art::TXT, 160, 234, s, {10, 14, 18}, CENTER);
 }
 
 // ---------------------------------------------------------------- 1: power now and average, and the distance left
@@ -148,7 +148,7 @@ static void page_range(const Model &m) {
   text(art::TXT, 308, 103, s, AMBER, RIGHT);
 
   card(8, 114, 304, 104);
-  float slow = fmaxf(30, roundf((e.speed - 20) / 10) * 10), fast = fminf(120, roundf((e.speed + 20) / 10) * 10);
+  float slow = fmaxf(40, roundf((e.speed - 20) / 10) * 10), fast = fminf(120, roundf((e.speed + 20) / 10) * 10);
   struct { char name[24]; float km; Rgb c; } row[3];
   snprintf(row[0].name, 24, "At %.0f", slow); row[0].km = leaf_range::km_at(e, slow, true); row[0].c = GREEN;
   snprintf(row[1].name, 24, "At %.0f", fast); row[1].km = leaf_range::km_at(e, fast, true); row[1].c = HOT;
@@ -239,7 +239,7 @@ static void page_trip(const Model &m) {
     at += len;
   }
   for (int i = 0; i < 3; i++) {
-    int cx = 12 + i * 106;
+    int cx = 10 + i * 103;
     disc(cx + 4, 137, 4, part[i].c);
     snprintf(s, sizeof(s), "%s %.1f", part[i].n, part[i].v);
     text(art::TXT, cx + 13, 143, s, WHITE);
@@ -293,7 +293,7 @@ static void page_logger(const Model &m) {
     glow(18, y - 6, 11, C[l.state & 3], 90); disc(18, y - 6, 4, C[l.state & 3]);
     text(art::TXT, 34, y, l.text, WHITE);
   }
-  text(art::TXT, 160, 217, m.version, GREY, CENTER);
+  text(art::TXT, 160, 213, m.version, GREY, CENTER);
 }
 
 static void draw(const Model &m, Page p) {
