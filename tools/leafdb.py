@@ -150,6 +150,8 @@ GPS_KEYS = [('gps_lat', 'deg', 'Latitude'), ('gps_lon', 'deg', 'Longitude'), ('g
             ('gps_speed_kmh', 'km/h', 'Speed over ground'), ('gps_course', 'deg', 'Heading'),
             ('gps_sats', 'count', 'Satellites used'), ('gps_hdop', '', 'Horizontal dilution of precision (lower = better)')]
 
+SLOPE_S = 5            # seconds of driving behind one slope_pct sample
+
 
 # ---------------------------------------------------------------- the decoders
 def load_refs():
@@ -252,6 +254,10 @@ def build_decoders(bc, car):
                              fd.get('unit'), fd['desc'] + (f' {k + 1}' if n > 1 else ''), fd['status'], 'this car + LeafSpy layout'))
     for k, u, a in GPS_KEYS:
         keys.append((k, 'gps', 'gps', 'logger GPS record', 1, 0, u, a, 'measured', 'logger'))
+    keys.append(('slope_pct', 'this_car', '0x292', '0x292 bytes 0-1 (12 bits) and the change of 0x284 bytes 4-5', 1, 0, '%',
+                 f'Slope of the road, + = uphill: (forward acceleration sensor - change of speed) / 9.81, over {SLOPE_S} s, only '
+                 'above 5 km/h. The average of the minute is the useful figure',
+                 'confirmed 2 Jan 2027: 0.92 against GPS climb over 500 m of road, minute averages 0.87, 0.4 % slope off', 'this car'))
     return by_id, by_req, keys
 
 
@@ -265,6 +271,8 @@ class Decoder:
         self.faults = {}           # (unit, code) -> [detail, first, last, reads]
         self.frames = 0
         self.rpm = (None, 0.0)     # motor rpm and when it was read, for readings that are torque x speed
+        self.slope = None          # [start, speed then, last frame, sum of the sensor, samples] of the slope being measured
+        self.speed = (None, 0.0)   # m/s and when it was read
         self.memo = {}
         self.last_req = {}         # unit -> request key
         self.isotp = {}            # rsp id -> [buffer, expected length, next sequence]
@@ -324,6 +332,10 @@ class Decoder:
                         continue
                     v *= rpm * 2 * math.pi / 60000   # Nm x rpm -> kW
                 self._add(r, key, v)
+        if cid == 0x284 and len(data) >= 6:
+            self.speed = ((data[4] << 8 | data[5]) / 360.0, t)
+        elif cid == 0x292 and len(data) >= 2:
+            self._slope(t, data[0] << 4 | data[1] >> 4)
         if 0x700 <= cid <= 0x7FF and data:
             if cid in self.units_by_req:
                 pci = data[0]
@@ -332,6 +344,24 @@ class Decoder:
                     self.last_req[u] = f"{u} " + ' '.join('%02X' % b for b in data[1:1 + pci])
             if cid in self.units_by_rsp:
                 self._isotp(t, cid, data)
+
+    def _slope(self, t, raw):
+        """The sensor (0.01 m/s2 a count, 2028 at rest) feels gravity as well as the car speeding up: what the speed
+        doesn't explain is the slope."""
+        v, at = self.speed
+        if raw == 4095 or v is None or not 0 <= t - at < 0.5 or v < 5 / 3.6:
+            self.slope = None
+            return
+        s = self.slope
+        if s is None or not 0 <= t - s[2] < 1:
+            self.slope = [t, v, t, 0.0, 0]
+            return
+        s[2] = t
+        s[3] += (raw - 2028) * 0.01
+        s[4] += 1
+        if t - s[0] >= SLOPE_S:
+            self._add(self._m(t)['r'], 'slope_pct', (s[3] / s[4] - (v - s[1]) / (t - s[0])) / 9.81 * 100)
+            self.slope = [t, v, t, 0.0, 0]
 
     def _isotp(self, t, cid, d):
         pci = d[0] >> 4

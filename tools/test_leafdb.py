@@ -46,6 +46,12 @@ for n in range(6, len(dtc), 7):
 # a refused request
 d.frame(T + 3, 0x797, bytes([0x03, 0x22, 0x12, 0x03, 0, 0, 0, 0]))
 d.frame(T + 3, 0x79A, bytes([0x03, 0x7F, 0x22, 0x31, 0, 0, 0, 0]))
+# slope: 10 s at 36 km/h gaining 0.5 m/s every second, sensor at 0.5 + 0.03 x 9.81 m/s2 = 3 % uphill
+for n in range(101):
+    kmh = round((10 + 0.05 * n) * 360)
+    raw = 2028 + round((0.5 + 0.03 * 9.81) * 100)
+    d.frame(T + 4 + n / 10, 0x284, bytes([0, 0, 0, 0, kmh >> 8, kmh & 255, 0, 0]))
+    d.frame(T + 4 + n / 10, 0x292, bytes([raw >> 4, (raw & 15) << 4, 0, 0, 0, 0, 0, 0]))
 
 (mi, rd, fr, an), = list(d.rows())
 assert mi == int(T // 60) * 60
@@ -60,6 +66,7 @@ assert rd['gids'][1:] == [87, 87, 87, 1] and rd['gids_when_new'][3] == 375, rd['
 assert rd['motor_kw'][4] == 1 and abs(rd['motor_kw'][3] - -9.5819) < 1e-3, rd['motor_kw']
 assert rd['motor_rpm'][1:] == [3000, 3000, 3000, 1]
 assert rd['steering_deg'][3] == -10
+assert rd['slope_pct'][4] >= 1 and abs(rd['slope_pct'][0] - 3) < 0.05, rd['slope_pct']
 assert not set(rd) & {'batt_current2_a', 'SteeringAngle', 'LB_Remain_Capacity'}
 assert an['LBC 21 04'][1].startswith('6104025C0B'), an
 assert an['VCM 22 12 03'][1] == '7F2231', an

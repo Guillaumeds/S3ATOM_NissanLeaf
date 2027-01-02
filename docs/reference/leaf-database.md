@@ -200,9 +200,9 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 
 ## Reading keys
 
-295 keys. `this_car` decodes win where they disagree with the open database.
+296 keys. `this_car` decodes win where they disagree with the open database.
 
-### Checked on this car (15)
+### Checked on this car (16)
 
 | Key | From | Unit | Meaning | Status |
 |---|---|---|---|---|
@@ -221,6 +221,7 @@ Uploaded SD-card log files (raw CAN + GPS); the files are in R2 bucket leaf-logs
 | `steering_deg` | 0x002 | deg | Steering wheel angle, positive = right | confirmed 1 Jan 2027 against the turn rate from GPS (correlation 0.93) |
 | `lights` | 0x625 | code | Exterior lights: 0x00 off, 0x40 parking, 0x50 dipped, 0x60 full beam | confirmed 13 Dec 2026 (light switch test) |
 | `climate_on` | 0x54B | code | Climate control state (0x08 = off; anything else on) | confirmed 12-13 Dec 2026 |
+| `slope_pct` | 0x292 | % | Slope of the road, + = uphill: (forward acceleration sensor - change of speed) / 9.81, over 5 s, only above 5 km/h. The average of the minute is the useful figu | confirmed 2 Jan 2027: 0.92 against GPS climb over 500 m of road, minute averages 0.87, 0.4 % slope off |
 
 ### From diagnostic answers (106)
 
