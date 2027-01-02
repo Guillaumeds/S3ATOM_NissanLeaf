@@ -25,11 +25,9 @@ static const float CLIMATE_X = 1.2f, OTHER_KW = 0.35f, DEMIST_KW = 0.35f;
 static const float ROAD_F = 80.4f, ROAD_K = 0.0105f, ROAD_R = 150;   // Wh/km; K per (km/h)^2; R in W
 static const float PRIOR_WH = 50, PRIOR_GIDS = 15;         // Wh per gid before this drive has shown its own
 static const float WH_MIN = 20, WH_MAX = 80;
-static const float RESERVE_GIDS = 11;                      // about 5 % on the dash
+static const float RESERVE_GIDS = 5;                       // the last few a Leaf can't use; no safety margin in here
 static const float STYLE_PRIOR_KM = 2, STYLE_START = 1.1f, STYLE_KM = 8, WH_KM = 15, SPEED_KM = 0.7f;
 static const float WEAK_CELL_MV = 3000;                    // a cell under this while driving: warn
-
-static const float LOW_SIDE = 0.55f;   // 9 in 10 checks on recorded drives ended above this share of the estimate
 
 struct In {
   float v_kmh, batt_kw, motor_kw, climate_kw, other_kw;    // NaN = unknown (batt_kw: NaN when stale)
@@ -51,7 +49,6 @@ struct Est {
   int weak_s_ = 0;
 
   void reset() { *this = Est(); }
-  float low_km() const { return km_pace * LOW_SIDE; }   // if the weak cell gives in early
 
   static float road(float v) { return ROAD_F + ROAD_K * v * v + ROAD_R / fmaxf(v, 10); }
 
@@ -250,10 +247,9 @@ static Advice advise(const Est &e, float slope, float cap_kw) {
   a.quick = fminf(120.0f, cbrtf((CHARGE_KW * 1000 + aux_w + ROAD_R * e.style) / (2 * ROAD_K * e.style)));
   a.far = fmaxf(30.0f, cbrtf((aux_w + ROAD_R * e.style) / (2 * ROAD_K * e.style)));
   a.best = a.quick;
-  // Near the end of the battery the quickest speed is no use: from 20 cautious km left down to 5, move towards thrift.
-  const float left = e.km * LOW_SIDE;
-  if (left < 20) {
-    const float thrift = fmaxf(50.0f, a.far), f = fmaxf(0.0f, (left - 5) / 15);
+  // Near the end of the battery the quickest speed is no use: from 35 km left down to 9, move towards thrift.
+  if (e.km < 35) {
+    const float thrift = fmaxf(50.0f, a.far), f = fmaxf(0.0f, (e.km - 9) / 26);
     a.best = thrift + (a.quick - thrift) * f;
     a.saving = true;
   }

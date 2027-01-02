@@ -149,8 +149,8 @@ static void page_range(const Model &m) {
   text(art::MID, 308, 60, s, WHITE, RIGHT);
   snprintf(s, sizeof(s), "heating %s kW", num(b, sizeof(b), e.climate_kw, 1));
   text(art::TXT, 308, 82, s, GREY, RIGHT);
-  snprintf(s, sizeof(s), "weak cell: %.0f km", e.low_km());
-  text(art::TXT, 308, 103, s, AMBER, RIGHT);
+  snprintf(s, sizeof(s), "%.1f kWh/100", e.wh_at(e.pace) / 10);
+  text(art::TXT, 308, 103, s, GREY, RIGHT);
 
   card(8, 114, 304, 104);
   const float at = m.dash(e.pace), slow = fmaxf(40, roundf((at - 20) / 10) * 10), fast = fminf(130, roundf((at + 20) / 10) * 10);

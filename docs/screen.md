@@ -11,7 +11,7 @@ be compared with the dash. The sums use the real speed (`0x284`). Distances are 
 | Page | Shows |
 |---|---|
 | Power | kW for driving now and on average (green = charging back), all heating together (cabin heater, rear window demister) now and on average, distance left |
-| Range | Likely distance left at this speed and heater, the cautious one (if the weak cell gives in early), and what slower, faster or no heater would give |
+| Range | Likely distance left at this speed and heater, and what slower, faster or no heater would give |
 | Speed | Distance left at the speed of the last few seconds, and a curve of kWh per 100 km against speed on a flat road with the present heater; dashed above 100, where there are few recordings |
 | Pace | Best speed for this slope, with the furthest-going and quickest speeds |
 | Trip | km, Wh per km, where the energy went, energy won back, use of each kilometre |
@@ -27,10 +27,9 @@ Code: `firmware/leaf_range.h` (plain C++). Checked on the drives of 12-31 Decemb
   recordings). Seat warmers: no signal known, still counted as "other" until a parked test shows them.
 - **Distance left** is an estimate. On 12 drives of 10 km and more it was right on average, typically 24 % off, and 8
   in 10 checks fell between 0.70 and 1.87 x what the drive really gave. On 31 December it was 2.7 x too high early
-  in the drive: the weak cell only shows under load. The small "weak cell" figure on the Range page is
-  0.55 x the estimate. It was the big figure for an hour on 2 January 2027, which misled: 27 km at 69 % on the dash, when
-  about 50 is likely (136 to 15 gids lasted 37 km on 12 December). The dash said 80: it counts 80 Wh per gid, this car
-  has given about 50 on longer drives.
+  in the drive: the weak cell only shows under load. It is the plain best estimate, with no safety
+  margin: the driver adds their own (Guillaume, 2 January 2027). For comparison, the dash counts 80 Wh per gid; this car has
+  given about 50 on longer drives (136 to 15 gids lasted 37 km on 12 December).
 - **Energy per km** ahead was typically 16 % off. Above 90 km/h it is an extrapolation.
 - **The curve** is the steady-speed fit of `docs/reference/slope-speed.md` times how this drive has compared with it over
   the last 8 km or so, plus the heater and other loads (with as many stops as over the last km). It is for a flat road.
