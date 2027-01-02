@@ -11,7 +11,7 @@ be compared with the dash. The sums use the real speed (`0x284`). Distances are 
 | Page | Shows |
 |---|---|
 | Power | kW for driving now and on average (green = charging back), all heating together (cabin heater, rear window demister) now and on average, distance left |
-| Range | Likely distance left at this speed and heater, and what slower, faster or no heater would give |
+| Range | Two distances: carrying on this way (speed of the last few seconds, heating averaged over about 10 minutes) and driving thriftily (60 on the dash or less, no heating). Below: heating average, share of the time on, times it came on, each half minute; and how hard this drive is against the earlier ones |
 | Speed | Distance left at the speed of the last few seconds, and a curve of kWh per 100 km against speed on a flat road with the present heater; dashed above 100, where there are few recordings |
 | Pace | Best speed for this slope, with the furthest-going and quickest speeds |
 | Trip | km, Wh per km, where the energy went, energy won back, use of each kilometre |

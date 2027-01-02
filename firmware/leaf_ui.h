@@ -140,35 +140,41 @@ static void page_power(const Model &m) {
 // ---------------------------------------------------------------- 2: distance left, and what would change it
 static void page_range(const Model &m) {
   const leaf_range::Est &e = *m.est;
+  const leaf_range::Trip &t = *m.trip;
   char b[32], s[64];
-  bool ok = !std::isnan(e.km);
-  int x = text(art::HUGE, 12, 102, num(b, sizeof(b), e.km_pace, 0), e.weak ? AMBER : WHITE);
-  text(art::MID, x + 6, 102, "km", ICE);
-  if (!ok) { text(art::MID, 16, 150, "Drive a little and it appears", GREY); return; }
-  snprintf(s, sizeof(s), "At %.0f km/h", m.dash(e.pace));
-  text(art::MID, 308, 60, s, WHITE, RIGHT);
-  snprintf(s, sizeof(s), "heating %s kW", num(b, sizeof(b), e.climate_kw, 1));
-  text(art::TXT, 308, 82, s, GREY, RIGHT);
-  snprintf(s, sizeof(s), "%.1f kWh/100", e.wh_at(e.pace) / 10);
-  text(art::TXT, 308, 103, s, GREY, RIGHT);
+  const bool ok = !std::isnan(e.km);
+  const float at = m.dash(e.pace);
+  int easy = 60;                                            // the thrifty speed: 60, or less when already slower
+  while (easy > 40 && ok && easy >= at) easy -= 10;
+  auto big = [&](int x0, float km, Rgb c) {
+    const bool wide = km >= 99.5f;
+    const int x = text(wide ? art::BIG : art::HUGE, x0, 98, num(b, sizeof(b), km, 0), c);
+    text(art::MID, x + 5, 98, "km", ICE);
+  };
+  big(12, e.km_pace, e.weak ? AMBER : WHITE);
+  big(168, e.km_at(easy / m.dash_x, false), GREEN);
+  if (ok) snprintf(s, sizeof(s), "this way, at %.0f", at); else snprintf(s, sizeof(s), "this way");
+  text(art::TXT, 14, 120, s, GREY);
+  snprintf(s, sizeof(s), "at %d, no heat", easy);
+  text(art::TXT, 170, 120, s, GREY);
 
-  card(8, 114, 304, 104);
-  const float at = m.dash(e.pace), slow = fmaxf(40, roundf((at - 20) / 10) * 10), fast = fminf(130, roundf((at + 20) / 10) * 10);
-  struct { char name[24]; float km; Rgb c; } row[3];
-  snprintf(row[0].name, 24, "At %.0f", slow); row[0].km = e.km_at(slow / m.dash_x); row[0].c = GREEN;
-  snprintf(row[1].name, 24, "At %.0f", fast); row[1].km = e.km_at(fast / m.dash_x); row[1].c = FIRE;
-  snprintf(row[2].name, 24, "No heat"); row[2].km = e.km_at(e.pace, false); row[2].c = WARM;
-  const float now = e.km_pace;
-  float most = now;
-  for (auto &r : row) most = fmaxf(most, r.km);
-  for (int i = 0; i < 3; i++) {
-    int y = 142 + i * 31;
-    text(art::MID, 20, y, row[i].name, WHITE);
-    bar(124, y - 13, 126, 10, row[i].km / most, mix(row[i].c, {0, 0, 0}, .55f), row[i].c, {25, 38, 50});
-    int t = 124 + (int) (126 * now / most);
-    panel(t - 1, y - 17, 2, 18, 1, WHITE, 200);     // where "now" is
-    text(art::MID, 302, y, num(b, sizeof(b), row[i].km, 0), WHITE, RIGHT);
+  card(8, 128, 304, 90);
+  text(art::TXT, 20, 147, "Heat", WARM);
+  const float on = t.hours > 0 ? 100 * t.heat_h / t.hours : 0;
+  if (!t.any()) snprintf(s, sizeof(s), "-");
+  else snprintf(s, sizeof(s), "avg %s kW, on %.0f %%, %d x", num(b, sizeof(b), t.avg_heat_kw(), 1), on, t.cycles);
+  text(art::TXT, 300, 147, s, WHITE, RIGHT);
+  panel(20, 189, 280, 1, 0, EDGE);
+  for (int i = 0; i < t.n_heat; i++) {                      // the cycles: half a minute a bar, the last 45 minutes
+    const int h = (int) (34 * fminf(1, t.heat[t.n_heat - 1 - i] / 5)), x = 297 - i * 3;
+    for (int k = 0; k < h; k++) { const Rgb c = mix({150, 84, 40}, FIRE, k / 34.0f); dot(x, 188 - k, c, 255); dot(x + 1, 188 - k, c, 255); }
   }
+  text(art::TXT, 20, 210, "Driving", BLUE);
+  const float more = (e.style / leaf_range::STYLE_START - 1) * 100;      // against this car's recorded drives
+  if (!ok) snprintf(s, sizeof(s), "-");
+  else if (fabsf(more) < 5) snprintf(s, sizeof(s), "as usual, avg %.0f km/h", m.dash(t.avg_speed()));
+  else snprintf(s, sizeof(s), "%.0f %% %s, avg %.0f km/h", fabsf(more), more > 0 ? "harder" : "gentler", m.dash(t.avg_speed()));
+  text(art::TXT, 300, 210, s, !ok || fabsf(more) < 5 ? WHITE : more > 0 ? WARM : GREEN, RIGHT);
 }
 
 // ---------------------------------------------------------------- 3: energy use against speed, and the distance left

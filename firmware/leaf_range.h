@@ -37,6 +37,7 @@ struct In {
 
 struct Est {
   // results
+  float heat_avg = NAN, other_avg = NAN;     // last 10 minutes or so: the heater switches on and off
   float drive_kw = NAN, climate_kw = NAN /* all heating */, other_kw = NAN, aux_kw = NAN, batt_kw = NAN;
   float speed = NAN, wh_km = NAN, wh_gid = PRIOR_WH, style = STYLE_START, km = NAN;
   float pace = NAN, km_pace = NAN;           // speed of the last few seconds (the last km when standing), km left at it
@@ -55,7 +56,7 @@ struct Est {
   // Wh per km at another speed, flat road, with as many stops as over the last km
   float wh_at(float v, bool heater = true) const {
     const float moving = d_ > 0.2f && t_ > 0 && speed > 1 ? fminf(1, d_ / t_ / speed) : 1;
-    const float other = std::isnan(other_kw) ? OTHER_KW : other_kw, aux = heater && !std::isnan(aux_kw) ? aux_kw : other;
+    const float other = std::isnan(other_avg) ? OTHER_KW : other_avg, aux = other + (heater && !std::isnan(heat_avg) ? heat_avg : 0);
     return style * road(v) + aux * 1000 / fmaxf(15.0f, v * moving);
   }
   float km_at(float v, bool heater = true) const { return km * wh_km / wh_at(v, heater); }   // NaN until km is known
@@ -84,6 +85,9 @@ struct Est {
     } else {
       drive_kw = batt_kw - aux_kw;
     }
+
+    auto avg = [&](float &a, float x) { if (!std::isnan(x)) a = std::isnan(a) ? x : a + (x - a) * dt / 600; };
+    avg(heat_avg, climate_kw); avg(other_avg, other_kw);
 
     if (in.cell_min_mv > 0 && in.cell_min_mv < WEAK_CELL_MV) weak_s_ = 120;   // keep the warning up for 2 minutes
     else if (weak_s_ > 0) weak_s_--;
@@ -120,8 +124,7 @@ struct Est {
     pace_ = std::isnan(pace_) ? in.v_kmh : pace_ + (in.v_kmh - pace_) * fminf(1.0f, dt / 4);
     if (d_ < 0.2f || std::isnan(g_last_)) { km = km_pace = NAN; pace = pace_; return; }   // needs a couple of hundred metres
     speed = dv_ / d_;
-    float mean = fmaxf(15.0f, d_ / t_);      // stops included: a heater costs more per km in traffic
-    wh_km = style * road(speed) + aux_kw * 1000 / mean;
+    wh_km = wh_at(speed);
     float now = fmaxf(0.0f, g_last_ - RESERVE_GIDS) * wh_gid / wh_km;
     km_slow_ = std::isnan(km_slow_) ? now : km_slow_ + (now - km_slow_) * fminf(1.0f, dt / 15);
     km = km_slow_;
@@ -137,6 +140,11 @@ struct Trip {
   float drive_kwh = 0, heat_kwh = 0, other_kwh = 0, regen_kwh = 0;   // drive: net of what braking gave back
   float bars[BARS];                                        // Wh/km of each of the last kilometres, newest last
   int n_bars = 0;
+  static const int HEATS = 92;
+  float heat[HEATS];                                       // heating kW, half a minute each, newest last
+  int n_heat = 0, cycles = 0;                              // cycles: times the heating came on
+  float heat_h = 0, hs_ = 0, ht_ = 0;                      // hours with it on
+  bool heat_on = false;
   float bar_km_ = 0, bar_wh_ = 0;
 
   void step(const Est &e, float v_kmh, float dt) {
@@ -147,7 +155,18 @@ struct Trip {
     if (std::isnan(e.batt_kw)) return;
     drive_kwh += e.drive_kw * h;
     if (e.drive_kw < 0) regen_kwh -= e.drive_kw * h;
-    if (!std::isnan(e.climate_kw)) heat_kwh += e.climate_kw * h;
+    if (!std::isnan(e.climate_kw)) {
+      heat_kwh += e.climate_kw * h;
+      if (!heat_on && e.climate_kw > .4f) { heat_on = true; cycles++; }
+      else if (heat_on && e.climate_kw < .15f) heat_on = false;
+      if (heat_on) heat_h += h;
+      hs_ += e.climate_kw * dt; ht_ += dt;
+      if (ht_ >= 30) {
+        if (n_heat == HEATS) { for (int i = 1; i < HEATS; i++) heat[i - 1] = heat[i]; n_heat--; }
+        heat[n_heat++] = hs_ / ht_;
+        hs_ = ht_ = 0;
+      }
+    }
     other_kwh += e.other_kw * h;
     bar_km_ += dx;
     bar_wh_ += e.batt_kw * h * 1000;
