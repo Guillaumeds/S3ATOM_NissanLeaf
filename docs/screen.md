@@ -11,7 +11,7 @@ be compared with the dash. The sums use the real speed (`0x284`). Distances are 
 
 | Page | Shows |
 |---|---|
-| Range | The main page: km left carrying on like this, km left at a gentle steady speed (60 on the dash, or 50 or 40 when already slower) without heating, kWh used this trip, kWh per 100 km, and the curve of kWh per 100 km against speed with both speeds marked; dashed above 100, where there are few recordings |
+| Range | The main page: km left carrying on like this, km left at a gentle steady speed (60 on the dash, or 50 or 40 when already slower) without heating, kWh used this trip, kWh per 100 km, and the curve of km left at each steady speed (dashboard km/h) with the present charge and heating, both speeds marked; dashed above 100, where there are few recordings |
 | Power | kW for driving now and on average (green = charging back), all heating together (cabin heater, rear window demister) now and on average, km left |
 | Heat | Average heating, share of the time on, times it came on, km gained without it, a bar for each half minute; how hard this drive is against the earlier ones |
 | Pace | Best speed for this slope, with the furthest-going and quickest speeds |
@@ -31,7 +31,8 @@ Code: `firmware/leaf_range.h` (plain C++). Checked on the drives of 12-31 Decemb
   firmware and reviewed about once a week against new drives. Typical miss 16 % on the recorded drives, against 72 % for
   the dash's own range. It doesn't foresee the weak cell giving in: on 31 December the turtle lamp came on with about 40 km
   showing. The amber warning and "Stay under" are for that.
-- **The curve** is the same formula's steady-speed part, with the heating of the last 10 minutes.
+- **The curve** is the same formula's steady-speed part, with the heating of the last 10 minutes. Its constants are
+  fitted to this car's own recorded drives; only the part above 100 on the dash is mostly extrapolated.
 - **Quickest speed** assumes 20 kW charging. No powerful fast charge is recorded yet. At 4 kW it would be about 65 km/h (real).
 - **Slope** is from the car's acceleration sensor (`0x292`) less the change of speed, with its zero corrected by GPS
   height; `docs/reference/slope-speed.md` has the tests.
