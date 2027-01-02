@@ -16,7 +16,7 @@ namespace leaf_status {
 static uint32_t posts_ok = 0, posts_fail = 0;
 // set by leaf_screen.h: pictures of the last film shown and their total, touch chip answering, taps, draw time
 static int film_shown = -1, film_total = 0, touch_ok = -1, taps = 0, draw_ms = 0, push_ms = 0;
-static int swipes = 0, wheel = 0, swipe_dx = 0;   // swipes, and how far the last one went (negative = to the left)
+static int swipes = 0, flicks = 0, swipe_dx = 0;   // swipes, and how far the last one went (negative = to the left)
 
 static void num_(std::string &s, const char *key, double v, int decimals) {
   char b[48];
@@ -78,7 +78,7 @@ static std::string json(const char *device, const char *fw, float rssi, bool w22
   num_(s, "push_ms", push_ms, 0);
   num_(s, "taps", taps, 0);
   num_(s, "swipes", swipes, 0);
-  num_(s, "wheel", wheel, 0);
+  num_(s, "flicks", flicks, 0);
   num_(s, "swipe_dx", swipe_dx, 0);
   num_(s, "draw_ms", draw_ms, 0);
   end_(s, '}');
